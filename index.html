@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calorie tracker</title>
-<meta name="claude:search" content="A mobile-friendly calorie and weight log. You log food by taking a photo, which Claude turns into calories, protein, carbs and fat to check and save, or by typing it, and a daily weigh-in with optional body fat, track macros against target ranges, get a daily calorie goal that moves with training, see 14-day calorie and weight charts, and get a plain-language breakdown of why your weight may be rising: intake versus estimated maintenance, protein shakes, late-night and weekend eating, and the biggest foods. Calories burned, sleep, HRV, heart rate, fitness, training load and workouts sync from a COROS watch. Similar to MyFitnessPal or Lose It.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calories">
+<meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0f1519" media="(prefers-color-scheme:dark)">
+<meta name="referrer" content="no-referrer">
+<script src="app.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -289,9 +296,23 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
     </div>
   </div>
   <div class="card">
+    <h2>COROS</h2>
+    <p class="small muted" style="margin:6px 0 12px" id="co-state"></p>
+    <button class="btn" id="co-btn">Connect COROS</button>
+  </div>
+  <div class="card">
+    <h2>Photo estimates</h2>
+    <p class="small muted" style="margin:6px 0 12px" id="k-state"></p>
+    <div class="field"><label for="k-key">Claude API key</label><input id="k-key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-..."></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="k-save">Save key</button><button class="btn ghost" id="k-del">Remove key</button></div>
+  </div>
+  <div class="card">
     <h2>Your data</h2>
     <p class="small muted" style="margin:6px 0 12px" id="sync-state"></p>
-    <button class="btn ghost" id="csv">Copy everything as CSV</button>
+    <div class="row"><button class="btn" id="bk-save">Save a backup</button><button class="btn ghost" id="bk-open">Load a backup</button><button class="btn ghost" id="csv">Copy everything as CSV</button></div>
+    <input id="bk-file" type="file" accept=".json,application/json" hidden aria-label="Backup file">
+    <div class="field" style="margin-top:14px"><label for="bk-text">Or paste a backup</label><textarea id="bk-text" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></textarea></div>
+    <button class="btn ghost" id="bk-paste" style="margin-top:10px">Load pasted backup</button>
   </div>
 </section>
 
@@ -388,7 +409,7 @@ function plan(){
 const KEY='calorie-tracker-v1';
 let dbh=null,userId=null,db_on=false;
 const loaded={};
-function cache(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function cache(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){note('Couldn\'t save. This phone may be out of storage.')}}
 function loadCache(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)S={profile:j.profile||{},entries:j.entries||{},weights:Object.fromEntries(Object.entries(j.weights||{}).filter(([,w])=>w.src!=='coros')),burn:j.burn||{},coros:j.coros||{}}}catch(e){}}
 const col=n=>dbh.collection('data/users/'+userId+'/lists/'+n);
 const profDoc=()=>dbh.collection('data/users/'+userId).doc('profile');
@@ -426,7 +447,7 @@ async function connect(){
     });
   }catch(e){}
 }
-function syncText(){$('sync-state').textContent=synced?'Saved to your account, so it follows you across devices.':'Saved on this device only.'}
+function syncText(){$('sync-state').textContent='Saved on this phone only. Save a backup now and then: deleting the app deletes the log.'}
 
 /* ---------- helpers ---------- */
 const dayEntries=d=>Object.values(S.entries).filter(e=>e.date===d).sort((a,b)=>(a.time||'99')<(b.time||'99')?-1:1);
@@ -491,7 +512,7 @@ function renderToday(){
     for(const m of MEALS){
       const items=a.filter(e=>e.meal===m);if(!items.length)continue;
       h+=`<div class="meal"><h3><span>${m}</span><span class="num">${fmt(sum(items))}</span></h3>`;
-      for(const e of items)h+=`<button class="item" data-id="${esc(e.id)}"><span class="l">${e.photo?`<img class="thumb" data-ph="${esc(e.photo)}" src="/_blob/${esc(e.photo)}" alt="Photo of ${esc(e.name)}" loading="lazy">`:''}<span>${esc(e.name)}${e.time?` <span class="t num">${esc(e.time)}</span>`:''}${macText(e)?`<br><span class="t">${macText(e)} g</span>`:''}</span></span><span class="num">${fmt(e.kcal)}</span></button>`;
+      for(const e of items)h+=`<button class="item" data-id="${esc(e.id)}"><span class="l">${e.photo?`<img class="thumb" data-ph="${esc(e.photo)}" src="_blob/${esc(e.photo)}" alt="Photo of ${esc(e.name)}" loading="lazy">`:''}<span>${esc(e.name)}${e.time?` <span class="t num">${esc(e.time)}</span>`:''}${macText(e)?`<br><span class="t">${macText(e)} g</span>`:''}</span></span><span class="num">${fmt(e.kcal)}</span></button>`;
       h+='</div>';
     }
     $('list').innerHTML=h;
@@ -527,7 +548,7 @@ function showPhoto(){
   const on=!!(pendingPhoto||photoBlob);$('ph-prev').hidden=!on;$('ph-est').hidden=!(photoBlob&&sampleH);
   if(photoUrl){URL.revokeObjectURL(photoUrl);photoUrl=null}
   if(photoBlob)photoUrl=URL.createObjectURL(photoBlob);
-  if(on)$('f-prev').src=photoUrl||'/_blob/'+pendingPhoto;
+  if(on)$('f-prev').src=photoUrl||'_blob/'+pendingPhoto;
 }
 async function getAssets(){
   try{assetsH=window.claude&&claude.use?await claude.use('assets'):null}catch(e){assetsH=null}
@@ -568,7 +589,9 @@ async function estimate(){
     if(estCtl!==ctl)return;
     const c=e&&e.code;
     if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable'].includes(c)){sampleH=null;$('ph-est').hidden=true}
-    $('ph-state').textContent=c==='not_granted'?'Photo estimates need your permission to use Claude. Reload the page to be asked again, or type the numbers.'
+    $('ph-state').textContent=c==='not_granted'?'Photo estimates need a Claude API key. Add one in Setup, or type the numbers.'
+      :c==='bad_key'?'Claude didn\'t accept your API key. Check it in Setup, or type the numbers.'
+      :c==='no_credit'?'Your Claude API account is out of credit. Add some, or type the numbers.'
       :c==='rate_limited'?'You\'ve hit a Claude usage limit for now. Try later, or type the numbers.'
       :c==='image_rejected'?'That photo couldn\'t be read. Try another one.'
       :sampleH?'The estimate failed. Try again, or type the numbers.':'Photo estimates aren\'t available here. Type the numbers instead.';
@@ -758,13 +781,13 @@ function parseUser(t){
 }
 function corosError(e){
   const c=e&&e.code;
-  return c==='needs_reauth'?'COROS needs you to sign in again. Reconnect it in Claude under Settings, Connectors.'
-    :c==='server_not_connected'||c==='server_not_found'?'COROS isn\'t connected. Add it in Claude under Settings, Connectors.'
+  return c==='needs_reauth'?'COROS needs you to sign in again. Tap Connect COROS in Setup.'
+    :c==='server_not_connected'||c==='server_not_found'?'COROS isn\'t connected. Tap Connect COROS in Setup.'
     :c==='selection_required'?'You have more than one COROS connector. Tap Sync COROS and choose one.'
     :c==='approval_required'||c==='not_in_manifest'||c==='consent_required'?'This page needs your permission to read COROS. Tap Sync COROS and allow it.'
     :c==='blocked_by_policy'||c==='not_granted'||c==='capability_disabled'||c==='held_export'?'COROS sync isn\'t available in this view.'
     :c==='server_unavailable'||c==='rate_limited'?'COROS isn\'t answering right now. Try again in a few minutes.'
-    :'COROS sync failed. Try again in a few minutes.';
+    :`COROS sync failed (${[c,e&&e.message!==c&&e.message].filter(Boolean).join(': ').slice(0,160)||'unknown'}). Try again in a few minutes.`;
 }
 // Wait for the saved log first, so a sync never replaces a total typed on another device.
 async function logLoaded(){
@@ -785,7 +808,7 @@ async function syncCoros(){
       if(old&&(old.src!=='coros'||old.active===x.active))continue;
       await put('burn',x.date,{date:x.date,active:x.active,src:'coros'});
     }
-    lastSync=Date.now();
+    lastSync=Date.now();renderPhone();
     $('c-state').textContent='Synced at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. COROS updates after your watch syncs to its app.';
     const p=S.profile;
     if(!p.sex||!p.age||!p.ft){try{
@@ -796,7 +819,7 @@ async function syncCoros(){
     $('r-state').textContent='Syncing your other stats...';
     const miss=await syncStats();
     $('r-state').textContent=miss.length?`Synced, except ${miss.join(', ')}. Try again in a few minutes.`:$('c-state').textContent;
-  }catch(e){$('c-state').textContent=corosError(e)}
+  }catch(e){$('c-state').textContent=corosError(e);$('co-state').textContent='Signed in, but: '+corosError(e)}
   finally{syncing=false;$('c-sync').disabled=$('r-sync').disabled=false;if(/^Syncing/.test($('r-state').textContent))$('r-state').textContent=$('c-state').textContent}
 }
 /* ---------- the other COROS stats: one saved document {days:{date:{...}}, fit, runs, prs} ---------- */
@@ -946,7 +969,8 @@ function renderCoros(){
 }
 async function startCoros(){
   try{mcpH=window.claude&&claude.use?await claude.use('mcp'):null}catch(e){mcpH=null}
-  if(!mcpH){$('c-sync').hidden=$('r-sync').hidden=true;$('r-state').textContent=$('c-state').textContent='COROS sync works when you open this page in Claude.';return}
+  $('c-sync').hidden=$('r-sync').hidden=!mcpH;renderPhone();
+  if(!mcpH){$('r-state').textContent=$('c-state').textContent='COROS isn\'t connected. Connect it in Setup.';return}
   syncCoros();
 }
 
@@ -977,10 +1001,10 @@ $('d-next').onclick=()=>{const n=addDays(cur(),1);viewDate=n>=todayStr()?null:n;
 $('d-lbl').onclick=()=>{viewDate=null;renderToday()};
 $('f-save').onclick=saveFood;
 $('f-cancel').onclick=()=>{clearForm();renderToday()};
-$('f-del').onclick=()=>{if(editing){del('entries',editing);clearForm()}};
+$('f-del').onclick=()=>{if(editing){const p=(S.entries[editing]||{}).photo;del('entries',editing);if(p&&!Object.values(S.entries).some(e=>e.photo===p))phoneApp.removePhoto(p);clearForm()}};
 ['f-name','f-kcal'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')saveFood()}));
 $('list').addEventListener('click',e=>{
-  const im=e.target.closest('.thumb');if(im){$('lb-img').src='/_blob/'+im.dataset.ph;$('lightbox').hidden=false;return}
+  const im=e.target.closest('.thumb');if(im){$('lb-img').src='_blob/'+im.dataset.ph;$('lightbox').hidden=false;return}
   const b=e.target.closest('.item');if(b)startEdit(b.dataset.id)});
 $('lightbox').onclick=()=>{$('lightbox').hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lightbox').hidden=true});
@@ -1044,8 +1068,45 @@ $('c-sync').onclick=$('r-sync').onclick=()=>syncCoros();
 $('r-pick').onclick=e=>{const b=e.target.closest('button');if(b){pick=b.dataset.m;renderCoros()}};
 $('r-chart').onclick=e=>{const h=e.target.closest('[data-i]');if(h)$('r-tip').textContent=h.dataset.t};
 
-loadCache();syncText();fillSettings();render();connect().then(startCoros);getAssets();getSample();
+/* ---------- phone app: COROS sign-in, Claude key, backups ---------- */
+function renderPhone(){
+  const on=phoneApp.connected(),key=phoneApp.hasKey();
+  $('co-state').textContent=on?'Connected. Your stats sync when you open the app.':'Sign in with your COROS account to bring in your burn, workouts and recovery.';
+  $('co-btn').textContent=on?'Disconnect COROS':'Connect COROS';$('co-btn').className=on?'btn ghost':'btn';
+  $('k-state').textContent=key?'On. Your key is saved on this phone and sent only to Anthropic, which charges it for each photo.':'Add a Claude API key to turn food photos into calories. Anthropic charges the key for each photo. Set a low spend limit on it.';
+  $('k-key').placeholder=key?'Saved':'sk-ant-...';$('k-del').hidden=!key;
+}
+$('co-btn').onclick=async()=>{
+  if(phoneApp.connected()){phoneApp.signOut();startCoros();note('COROS disconnected');return}
+  $('co-btn').disabled=true;$('co-state').textContent='Opening COROS...';
+  try{await phoneApp.signIn()}catch(e){$('co-state').textContent=corosError(e)}
+  $('co-btn').disabled=false;
+};
+$('k-save').onclick=async()=>{
+  const k=$('k-key').value.trim();if(!/^sk-ant-\S{20,}$/.test(k)){note('That doesn\'t look like a Claude API key');return}
+  phoneApp.setKey(k);$('k-key').value='';renderPhone();await getSample();note('Key saved');
+};
+$('k-del').onclick=()=>{phoneApp.setKey('');sampleH=null;renderPhone();showPhoto();foldForm();note('Key removed')};
+$('bk-save').onclick=async()=>{
+  const f=new File([await phoneApp.backup(S)],'calorie-tracker-'+todayStr()+'.json',{type:'application/json'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+};
+$('bk-open').onclick=()=>$('bk-file').click();
+$('bk-file').onchange=async()=>{const f=$('bk-file').files[0];$('bk-file').value='';if(f)loadBackup(await f.text())};
+$('bk-paste').onclick=async()=>{const t=$('bk-text').value.trim();if(!t){note('Paste a backup first');return}if(await loadBackup(t))$('bk-text').value=''};
+async function loadBackup(text){
+  try{
+    // A backup adds to the log. Where both have the same item, the backup's copy wins.
+    const l=await phoneApp.restore(text);
+    for(const k of ['entries','weights','burn'])Object.assign(S[k],l[k]||{});
+    S.profile=Object.assign({},S.profile,l.profile);if(!Object.keys(S.coros).length)S.coros=l.coros||{};
+    cache();fillSettings();render();const n=Object.keys(l.entries).length;note(`Backup loaded: ${n} food${n===1?'':'s'}`);return true;
+  }catch(e){note('That isn\'t a complete calorie tracker backup');return false}
+}
+
+loadCache();syncText();fillSettings();render();renderPhone();getAssets();getSample();
+phoneApp.finishSignIn().then(async m=>{if(m)note(m);await startCoros();if(m&&!phoneApp.connected()){$('co-state').textContent=m;document.querySelector('[data-tab=setup]').click()}});
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
