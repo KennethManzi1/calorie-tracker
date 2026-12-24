@@ -22,7 +22,7 @@ async function signIn() {
   let a = get(AUTH) || {};
   if (!a.client || a.redirect !== HERE) {
     const r = await send(HOST + '/connect/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
-      client_name: 'Calorie tracker', redirect_uris: [HERE], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
+      client_name: 'Calorie Run', redirect_uris: [HERE], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'],
       token_endpoint_auth_method: 'none', scope: 'openid mcp.tools offline_access' }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.client_id) throw fail('server_unavailable');

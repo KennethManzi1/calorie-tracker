@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Calorie tracker</title>
+<title>Calorie Run</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="flame-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Calories">
+<meta name="apple-mobile-web-app-title" content="Calorie Run">
 <meta name="theme-color" content="#f3f6f8" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#0f1519" media="(prefers-color-scheme:dark)">
 <meta name="referrer" content="no-referrer">
@@ -1088,7 +1088,7 @@ $('k-save').onclick=async()=>{
 };
 $('k-del').onclick=()=>{phoneApp.setKey('');sampleH=null;renderPhone();showPhoto();foldForm();note('Key removed')};
 $('bk-save').onclick=async()=>{
-  const f=new File([await phoneApp.backup(S)],'calorie-tracker-'+todayStr()+'.json',{type:'application/json'});
+  const f=new File([await phoneApp.backup(S)],'calorie-run-'+todayStr()+'.json',{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
 };
@@ -1102,7 +1102,7 @@ async function loadBackup(text){
     for(const k of ['entries','weights','burn'])Object.assign(S[k],l[k]||{});
     S.profile=Object.assign({},S.profile,l.profile);if(!Object.keys(S.coros).length)S.coros=l.coros||{};
     cache();fillSettings();render();const n=Object.keys(l.entries).length;note(`Backup loaded: ${n} food${n===1?'':'s'}`);return true;
-  }catch(e){note('That isn\'t a complete calorie tracker backup');return false}
+  }catch(e){note('That isn\'t a complete Calorie Run backup');return false}
 }
 
 loadCache();syncText();fillSettings();render();renderPhone();getAssets();getSample();

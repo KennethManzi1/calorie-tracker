@@ -1,6 +1,6 @@
 // Network first, so updates arrive on the next open. The saved copy is for when there is no connection.
 const SHELL = 'ct-shell', PHOTOS = 'ct-photos';
-const FILES = ['./', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
+const FILES = ['./', 'app.js', 'manifest.webmanifest', 'flame-192.png', 'flame-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
