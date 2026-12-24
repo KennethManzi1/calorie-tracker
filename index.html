@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calorie tracker</title>
+<meta name="claude:search" content="A mobile-friendly calorie and weight log. You log food by taking a photo, which Claude turns into calories, protein, carbs and fat to check and save, or by typing it, and a daily weigh-in with optional body fat, track macros against target ranges, get a daily calorie goal that moves with training, see 14-day calorie and weight charts, and get a plain-language breakdown of why your weight may be rising: intake versus estimated maintenance, protein shakes, late-night and weekend eating, and the biggest foods. Calories burned, sleep, HRV, heart rate, fitness, training load and workouts sync from a COROS watch. Similar to MyFitnessPal or Lose It.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one narrow column, big running total on top, bottom tab bar for Today / Trends / Why / Setup. */
+:root{
+  --bg:#f3f6f8;--surface:#ffffff;--ink:#14202b;--ink2:#5b6874;--line:#dde3e8;--accent:#1f6f5c;--accent-ink:#ffffff;
+  --s1:#257de0;--s2:#f47230;--warn:#a64b00;--warn-bg:#fff1e5;
+  --font:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"DM Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1519;--surface:#182027;--ink:#e8eef2;--ink2:#94a3ae;--line:#2a343c;--accent:#3fb594;--accent-ink:#06231b;
+  --s1:#338ced;--s2:#e76624;--warn:#ffb27a;--warn-bg:#32221a;color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1519;--surface:#182027;--ink:#e8eef2;--ink2:#94a3ae;--line:#2a343c;--accent:#3fb594;--accent-ink:#06231b;
+  --s1:#338ced;--s2:#e76624;--warn:#ffb27a;--warn-bg:#32221a;color-scheme:dark;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--font);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+main{max-width:560px;margin:0 auto;padding:16px 16px 8px;padding-top:calc(16px + env(safe-area-inset-top))}
+h1,h2,h3{margin:0;text-wrap:balance;line-height:1.2}
+h2{font-size:15px;font-weight:700;letter-spacing:.01em}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--ink2)}
+.small{font-size:13px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:11px 16px;font-weight:700;min-height:44px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--warn);border:1px solid var(--warn)}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field label{font-size:13px;color:var(--ink2)}
+.field input,.field select{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1 1 120px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs div{display:flex;width:100%;max-width:560px}
+nav.tabs button{flex:1;background:none;border:0;padding:12px 4px;min-height:56px;font-weight:500;color:var(--ink2);border-top:3px solid transparent}
+nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--accent);font-weight:700}
+[hidden]{display:none!important}
+#note{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:14px;z-index:9;max-width:90%}
+</style>
+</head>
+<body>
+<main>
+
+<section id="p-today" aria-label="Today">
+  <style>
+    .datenav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    .datenav button{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:44px;min-height:44px;font-size:20px}
+    .datenav button:disabled{opacity:.35}
+    .datenav .lbl{background:none;border:0;font-weight:700;font-size:18px;min-width:0;padding:0 8px}
+    .big{font-size:44px;font-weight:500;line-height:1}
+    .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:12px 0 8px}
+    .bar i{display:block;height:100%;background:var(--s1);border-radius:5px}
+    .bar.over i{background:var(--s2)}
+    .pill{display:inline-block;background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+    .meal{margin-top:14px}
+    .meal h3{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2);font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+    .item{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:11px 0;min-height:44px}
+    .item .t{color:var(--ink2);font-size:13px}
+    .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin:10px 0 0}
+    .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:0 0 auto;background:var(--line)}
+    .item .l{display:flex;gap:10px;align-items:center;min-width:0}
+    #ph-prev[hidden]{display:none}
+    .mac{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:8px;font-size:14px}
+    .mac .mbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+    .mac .mbar i{display:block;height:100%;background:var(--s1)}
+    #lightbox{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
+    #lightbox img{max-width:100%;max-height:100%;border-radius:10px}
+    .chip{flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:14px;min-height:40px}
+  </style>
+  <div class="datenav">
+    <button id="d-prev" aria-label="Previous day">&#8249;</button>
+    <button id="d-lbl" class="lbl" aria-label="Jump to today"></button>
+    <button id="d-next" aria-label="Next day">&#8250;</button>
+  </div>
+  <div class="card" id="sum"></div>
+
+  <div class="card">
+    <h2 id="f-title">Add food</h2>
+    <div id="photo-row" hidden style="margin-top:12px">
+      <div class="row" style="align-items:center">
+        <button class="btn" id="ph-cam" type="button" style="flex:1 1 130px">Take photo</button>
+        <button class="btn ghost" id="ph-pick" type="button" style="flex:1 1 130px">Choose photo</button>
+      </div>
+      <input id="f-photo-cam" type="file" accept="image/*" capture="environment" hidden>
+      <input id="f-photo-pick" type="file" accept="image/*" hidden>
+      <div id="ph-prev" hidden style="display:flex;gap:12px;align-items:center;margin-top:10px">
+        <img id="f-prev" alt="Photo of this food" class="thumb" style="width:72px;height:72px">
+        <button class="btn ghost" id="ph-clear" type="button">Remove photo</button>
+      </div>
+      <button class="btn ghost" id="ph-est" type="button" hidden style="margin-top:10px;width:100%">Estimate calories and macros</button>
+      <p class="small muted" id="ph-state" style="margin:8px 0 0;white-space:pre-line" aria-live="polite"></p>
+    </div>
+    <button class="btn ghost" id="f-type" type="button" hidden style="margin-top:10px;width:100%">Type it instead</button>
+    <div id="f-form">
+    <div class="row" style="margin-top:10px">
+      <div class="field" style="flex:1 1 100%"><label for="f-name">Food</label><input id="f-name" type="text" autocomplete="off" placeholder="Chicken burrito"></div>
+      <div class="field"><label for="f-kcal">Calories</label><input id="f-kcal" type="number" inputmode="numeric" min="0" max="5000" placeholder="650"></div>
+      <div class="field"><label for="f-prot">Protein (g)</label><input id="f-prot" type="number" inputmode="numeric" min="0" max="500" placeholder="35"></div>
+      <div class="field"><label for="f-carb">Carbs (g)</label><input id="f-carb" type="number" inputmode="numeric" min="0" max="900" placeholder="70"></div>
+      <div class="field"><label for="f-fat">Fat (g)</label><input id="f-fat" type="number" inputmode="numeric" min="0" max="500" placeholder="22"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="field"><label for="f-meal">Meal</label>
+        <select id="f-meal"><option value="">Auto by time</option><option>Breakfast</option><option>Lunch</option><option>Dinner</option><option>Snack</option></select></div>
+      <div class="field"><label for="f-time">Time (blank = now)</label><input id="f-time" type="time"></div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="f-save" style="flex:2 1 140px">Add</button>
+      <button class="btn ghost" id="f-cancel" hidden>Cancel</button>
+      <button class="btn danger" id="f-del" hidden>Delete</button>
+    </div>
+    </div>
+    <div id="chips-wrap" hidden>
+      <p class="small muted" style="margin:14px 0 0">Tap a recent food to add it again</p>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div class="card" id="list"></div>
+
+  <div class="card">
+    <h2>Weigh-in</h2>
+    <div class="row" style="margin-top:10px;align-items:flex-end">
+      <div class="field"><label for="w-lb">Weight (lb) for this day</label><input id="w-lb" type="number" inputmode="decimal" step="0.1" min="50" max="900" placeholder="185.4"></div>
+      <div class="field"><label for="w-bf">Body fat %, optional</label><input id="w-bf" type="number" inputmode="decimal" step="0.1" min="2" max="70" placeholder="15"></div>
+      <button class="btn" id="w-save" style="flex:0 0 auto">Save weight</button>
+    </div>
+    <p class="small muted" id="w-last" style="margin:10px 0 0"></p>
+    <p class="small muted" id="w-fat" style="margin:6px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <h2>Calories burned</h2>
+    <p id="b-day" style="margin:10px 0 0"></p>
+    <div class="row" style="margin-top:10px;align-items:center">
+      <button class="btn ghost" id="c-sync" type="button" style="flex:0 0 auto">Sync COROS</button>
+      <span class="small muted" id="c-state" aria-live="polite" style="flex:1 1 160px"></span>
+    </div>
+    <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer;min-height:32px">Type a total yourself</summary>
+      <div class="row" style="margin-top:6px;align-items:flex-end">
+        <div class="field"><label for="b-kcal">Full-day total, resting plus active</label><input id="b-kcal" type="number" inputmode="numeric" min="0" max="10000" placeholder="2900"></div>
+        <button class="btn" id="b-save" style="flex:0 0 auto">Save</button>
+      </div>
+      <p class="small muted" id="b-note" style="margin:10px 0 0">COROS shows active calories only, so don't type that number here. A total you type replaces the synced one for that day. Clear it and save to go back to COROS.</p>
+    </details>
+  </div>
+</section>
+
+<section id="p-trends" aria-label="Trends" hidden>
+  <style>
+    .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:8px 0}
+    .legend span::before{content:"";display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;background:var(--c)}
+    .legend .gl::before{height:0;border-top:2px dashed var(--ink2);background:none}
+    svg.chart{width:100%;height:auto;display:block;overflow:visible}
+    svg.chart text{font:11px var(--mono);fill:var(--ink2)}
+    svg.chart .ax{stroke:var(--line);stroke-width:1}
+    svg.chart .goal{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:4 4}
+    .tip{min-height:22px;font-size:14px;margin:6px 0 0}
+    table.t{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+    table.t th,table.t td{text-align:right;padding:6px 4px;border-top:1px solid var(--line)}
+    table.t th:first-child,table.t td:first-child{text-align:left}
+    details summary{cursor:pointer;color:var(--ink2);font-size:14px;margin-top:10px;min-height:32px}
+  </style>
+  <div class="card">
+    <h2>Calories, last 14 days</h2>
+    <div class="legend"><span style="--c:var(--s1)">Calories</span><span class="gl" id="lg-goal">Goal</span></div>
+    <div id="cal-chart"></div>
+    <p class="tip" id="cal-tip" aria-live="polite">Tap a bar for the day's total. Gaps mean nothing was logged.</p>
+    <details><summary>Show as table</summary><div id="cal-table" style="overflow-x:auto"></div></details>
+  </div>
+  <div class="card">
+    <h2>Weight, last 60 days</h2>
+    <div class="legend"><span style="--c:var(--s2)">Weight (lb)</span><span class="gl" id="lg-cap">Target</span></div>
+    <div id="wt-chart"></div>
+    <p class="tip" id="wt-tip" aria-live="polite"></p>
+    <details><summary>Show as table</summary><div id="wt-table" style="overflow-x:auto"></div></details>
+  </div>
+</section>
+
+<section id="p-why" aria-label="Why is my weight going up" hidden>
+  <style>
+    .ins{margin-bottom:12px}
+    .ins h3{font-size:13px;color:var(--ink2);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+    .ins .v{font-size:28px;font-weight:500;margin:6px 0 4px}
+    .ins p{margin:0}
+    .mrow{display:grid;grid-template-columns:84px 1fr 44px;gap:10px;align-items:center;margin-top:8px;font-size:14px}
+    .mbar{height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+    .mbar i{display:block;height:100%;background:var(--s1);border-radius:0 5px 5px 0}
+    .mrow b{text-align:right;font-family:var(--mono);font-weight:500}
+    ol.top{margin:8px 0 0;padding-left:20px}
+    ol.top li{margin:4px 0}
+  </style>
+  <div class="card"><h2>Why is my weight going up?</h2>
+    <p class="small muted" style="margin:8px 0 0" id="why-intro"></p></div>
+  <div id="why"></div>
+</section>
+
+<section id="p-coros" aria-label="COROS stats" hidden>
+  <style>
+    .tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}
+    .tile{background:var(--bg);border-radius:10px;padding:12px;min-width:0}
+    .tile .k{font-size:13px;color:var(--ink2)}
+    .tile .v{font-size:24px;font-weight:500;line-height:1.2;margin:2px 0}
+    .tile .n{font-size:13px;color:var(--ink2)}
+    .pick{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+    .pick button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+    .wk{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0}
+    .wk>span{min-width:0;overflow-wrap:anywhere}
+    .wk>span:last-child{text-align:right;flex:0 0 auto}
+  </style>
+  <div class="card">
+    <h2>COROS stats</h2>
+    <div class="row" style="margin-top:10px;align-items:center">
+      <button class="btn ghost" id="r-sync" type="button" style="flex:0 0 auto">Sync COROS</button>
+      <span class="small muted" id="r-state" aria-live="polite" style="flex:1 1 160px"></span>
+    </div>
+    <div id="r-now"></div>
+  </div>
+  <div id="r-body" hidden>
+    <div class="card"><h2>Last 14 days</h2>
+      <div class="pick" id="r-pick" role="group" aria-label="Choose a stat"></div>
+      <div id="r-chart"></div>
+      <p class="tip" id="r-tip" aria-live="polite"></p>
+      <details><summary>Show as table</summary><div id="r-table" style="overflow-x:auto"></div></details>
+    </div>
+    <div class="card" id="r-plan" hidden></div>
+    <div class="card" id="r-fit"></div>
+    <div class="card" id="r-work"></div>
+    <div class="card" id="r-pr"></div>
+  </div>
+</section>
+
+<section id="p-setup" aria-label="Setup" hidden>
+  <div class="card">
+    <h2>Your numbers</h2>
+    <p class="small muted" style="margin:6px 0 12px">These give an estimate of the calories you burn in a day, so the app can compare it with what you log.</p>
+    <div class="grid2">
+      <div class="field"><label for="s-sex">Sex for the formula</label><select id="s-sex"><option value="">Choose</option><option value="m">Male</option><option value="f">Female</option></select></div>
+      <div class="field"><label for="s-age">Age</label><input id="s-age" type="number" inputmode="numeric" min="14" max="100"></div>
+      <div class="field"><label for="s-ft">Height (ft)</label><input id="s-ft" type="number" inputmode="numeric" min="3" max="7"></div>
+      <div class="field"><label for="s-in">Height (in)</label><input id="s-in" type="number" inputmode="decimal" min="0" max="11.9" step="0.5"></div>
+    </div>
+    <div class="field" style="margin-top:10px"><label for="s-act">Typical activity</label>
+      <select id="s-act">
+        <option value="1.2">Mostly sitting, little exercise</option>
+        <option value="1.375">Light: exercise 1 to 3 days a week</option>
+        <option value="1.55">Moderate: exercise 3 to 5 days a week</option>
+        <option value="1.725">Hard: exercise 6 to 7 days a week</option>
+      </select></div>
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label for="s-goal">Daily calorie goal</label><input id="s-goal" type="number" inputmode="numeric" min="800" max="6000" placeholder="2000"></div>
+      <div class="field"><label for="s-cap">Target weight (lb)</label><input id="s-cap" type="number" inputmode="decimal" min="80" max="600" placeholder="150"></div>
+    </div>
+    <p class="small muted" style="margin:8px 0 0">Leave the calorie goal blank to have it follow your training: 500 below what you burn each day, counting workouts planned on your watch, and at least 2,000. A number here makes it the same every day.</p>
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label for="s-bflo">Body fat goal, from %</label><input id="s-bflo" type="number" inputmode="decimal" min="3" max="60"></div>
+      <div class="field"><label for="s-bfhi">Body fat goal, to %</label><input id="s-bfhi" type="number" inputmode="decimal" min="3" max="60"></div>
+    </div>
+    <h2 style="margin-top:18px">Macro targets</h2>
+    <p class="small muted" style="margin:6px 0 10px">Share of daily calories, lowest to highest.</p>
+    <div class="grid2">
+      <div class="field"><label for="s-plo">Protein, from %</label><input id="s-plo" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="field"><label for="s-phi">Protein, to %</label><input id="s-phi" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="field"><label for="s-clo">Carbs, from %</label><input id="s-clo" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="field"><label for="s-chi">Carbs, to %</label><input id="s-chi" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="field"><label for="s-flo">Fat, from %</label><input id="s-flo" type="number" inputmode="numeric" min="0" max="100"></div>
+      <div class="field"><label for="s-fhi">Fat, to %</label><input id="s-fhi" type="number" inputmode="numeric" min="0" max="100"></div>
+    </div>
+    <p class="small muted" id="mac-est" style="margin:10px 0 0"></p>
+    <p class="small" id="est" style="margin:12px 0 0"></p>
+    <div class="row" style="margin-top:12px">
+      <button class="btn" id="s-save">Save</button>
+      <button class="btn ghost" id="s-use">Set goal to maintenance</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Your data</h2>
+    <p class="small muted" style="margin:6px 0 12px" id="sync-state"></p>
+    <button class="btn ghost" id="csv">Copy everything as CSV</button>
+  </div>
+</section>
+
+</main>
+
+<div id="note" role="status" hidden></div>
+<div id="lightbox" hidden role="dialog" aria-label="Photo"><img id="lb-img" alt="Food photo"></div>
+<nav class="tabs" aria-label="Sections"><div role="tablist">
+  <button role="tab" data-tab="today" aria-selected="true">Today</button>
+  <button role="tab" data-tab="trends" aria-selected="false">Trends</button>
+  <button role="tab" data-tab="why" aria-selected="false">Why</button>
+  <button role="tab" data-tab="coros" aria-selected="false">COROS</button>
+  <button role="tab" data-tab="setup" aria-selected="false">Setup</button>
+</div></nav>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const [a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const nowT=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const fmtD=(s,o)=>parse(s).toLocaleDateString('en-US',o||{weekday:'short',month:'short',day:'numeric'});
+const uid8=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const sum=a=>a.reduce((t,e)=>t+e.kcal,0);
+const hasP=e=>typeof e.protein==='number';
+const sumP=a=>a.reduce((t,e)=>t+(hasP(e)?e.protein:0),0);
+const isShake=e=>/shake|whey|casein|protein (powder|drink)/i.test(e.name);
+const MEALS=['Breakfast','Lunch','Dinner','Snack'];
+
+let S={profile:{},entries:{},weights:{},burn:{},coros:{}};
+let viewDate=null, editing=null, synced=false;
+// Personal numbers start blank. Macro ranges are the general adult ranges, not a personal target.
+const DEF={act:'1.2',bf:[],mac:{p:[10,35],c:[45,65],f:[20,35]}};
+const MAC=[{k:'p',id:'prot',e:'protein',n:'Protein',cal:4},{k:'c',id:'carb',e:'carbs',n:'Carbs',cal:4},{k:'f',id:'fat',e:'fat',n:'Fat',cal:9}];
+const macSum=(a,m)=>a.reduce((t,e)=>t+(typeof e[m.e]==='number'?e[m.e]:0),0);
+const fullMac=e=>MAC.every(m=>typeof e[m.e]==='number');
+const macText=e=>MAC.filter(m=>typeof e[m.e]==='number').map(m=>m.n.toLowerCase()+' '+fmt(e[m.e])).join(', ');
+const macGrams=(m,g)=>prof().mac[m.k].map(x=>Math.round(g*x/100/m.cal));
+const prof=()=>Object.assign({},DEF,S.profile);
+const cap=()=>+prof().cap||null; // null until a target is set
+const todayStr=()=>ymd(new Date());
+const cur=()=>viewDate||todayStr();
+// With no goal set, suggest 500 below the average daily burn (about 1 lb a week), never below resting burn.
+function suggestedGoal(){const b=burnAvg()||maintenance();return b?Math.round(Math.max(b-500,resting()||0)/50)*50:null}
+// The goal follows training: 500 below the day's own burn, never under FLOOR. A goal typed in Setup stays flat.
+const FLOOR=2000,CUT=500;
+// Usual active burn outside workouts, so a day starts from a fair number before any run has synced.
+function everyday(){
+  const runs=(S.coros&&S.coros.runs)||[],end=todayStr(),v=[];if(!runs.length)return 0;
+  for(let i=1;i<=14;i++){const d=addDays(end,-i),b=S.burn[d];if(b&&b.src==='coros')v.push(Math.max(0,b.active-workoutKcal(d)))}
+  return v.length?v.reduce((a,b)=>a+b)/v.length:0;
+}
+const workoutKcal=d=>((S.coros&&S.coros.runs)||[]).filter(x=>x.date===d).reduce((t,x)=>t+(x.kcal||0),0);
+// Planned workouts from the watch, priced from the calories a minute (or km) of the person's own recent workouts.
+const isRunX=x=>/run/i.test(x.type||'')&&x.km;
+const planRun=x=>!/strength|yoga|gym|cardio|bike|ride|cycl|swim|pilates|stretch|mobility|walk|hike/i.test(x.name);
+function planKcal(x){
+  const run=planRun(x),past=((S.coros&&S.coros.runs)||[]).filter(w=>w.kcal&&(run?isRunX(w):!isRunX(w))),k=past.reduce((t,w)=>t+w.kcal,0);
+  const m=past.reduce((t,w)=>t+(w.dur?secs(w.dur)/60:0),0),km=past.reduce((t,w)=>t+(w.km||0),0);
+  if(run&&x.km)return x.km*(km?k/km:80);
+  return x.min?x.min*(m?k/m:run?12:5):0;
+}
+const plannedOn=d=>((S.coros&&S.coros.plan)||[]).filter(x=>x.date===d);
+// Recorded workouts replace planned ones of the same kind.
+function trainingKcal(d){
+  const done=((S.coros&&S.coros.runs)||[]).filter(x=>x.date===d),left=plannedOn(d).filter(x=>!done.some(w=>!!isRunX(w)===planRun(x)));
+  return {kcal:workoutKcal(d)+left.reduce((t,x)=>t+planKcal(x),0),left};
+}
+function dayGoal(d){
+  if(+S.profile.goal)return {g:+S.profile.goal,why:''};
+  const b=S.burn[d],rest=resting(),today=d===todayStr(),ahead=d>todayStr(),tr=trainingKcal(d);let burn=burnTotal(b);
+  if((today||ahead)&&rest&&!(b&&b.src!=='coros')){
+    // what is still planned comes on top of what the watch has already counted
+    const left=tr.left.reduce((t,x)=>t+planKcal(x),0);
+    const act=b?b.active:0,counted=left&&act>everyday()+.6*left; // the run is in the day's calories but its record has not synced yet
+    burn=rest+Math.max(act+(counted?0:left),everyday()+tr.kcal);}
+  if(!burn)return {g:suggestedGoal()||2000,why:suggestedGoal()?'500 below your average burn':''};
+  const g=Math.round((burn-CUT)/10)*10,low=FLOOR,ran=workoutKcal(d)>0;
+  return {g:Math.max(g,low),burn,why:g<low?'the least to eat on a low-burn day'+(today&&!ran&&!tr.left.length?', rises after a workout syncs':''):today?(tr.left.length?'counts your planned '+tr.left.map(x=>x.name).join(' and '):ran?'includes today\'s training':'rises after a workout syncs'):'500 below what you burned that day'};
+}
+const goalFor=d=>dayGoal(d).g;
+// Average goal and deficit over the last two weeks, for the weight forecast.
+function plan(){
+  const end=todayStr(),v=[];for(let i=1;i<=14;i++){const x=dayGoal(addDays(end,-i));if(x.burn)v.push(x)}
+  if(v.length<3)return null;
+  const g=v.reduce((t,x)=>t+x.g,0)/v.length,b=v.reduce((t,x)=>t+x.burn,0)/v.length;return b>g?{g,cut:b-g}:null;
+}
+
+/* ---------- storage: device cache always, account database when signed in ---------- */
+const KEY='calorie-tracker-v1';
+let dbh=null,userId=null,db_on=false;
+const loaded={};
+function cache(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function loadCache(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j)S={profile:j.profile||{},entries:j.entries||{},weights:Object.fromEntries(Object.entries(j.weights||{}).filter(([,w])=>w.src!=='coros')),burn:j.burn||{},coros:j.coros||{}}}catch(e){}}
+const col=n=>dbh.collection('data/users/'+userId+'/lists/'+n);
+const profDoc=()=>dbh.collection('data/users/'+userId).doc('profile');
+const corosDoc=()=>dbh.collection('data/users/'+userId).doc('coros');
+function note(t){const n=$('note');n.textContent=t;n.hidden=false;clearTimeout(note.t);note.t=setTimeout(()=>n.hidden=true,2200)}
+async function put(kind,id,obj){S[kind][id]=obj;cache();render();if(dbh){try{await col(kind).doc(id).set(obj)}catch(e){note('Saved on this device only')}}}
+async function del(kind,id){delete S[kind][id];cache();render();if(dbh){try{await col(kind).doc(id).delete()}catch(e){}}}
+async function saveProfile(p){S.profile=p;cache();render();if(dbh){try{await profDoc().set(p)}catch(e){note('Saved on this device only')}}}
+
+async function connect(){
+  try{
+    if(!window.claude||!claude.use)return;
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user)return;
+    userId=await user.id();dbh=db;synced=true;syncText();
+    db_on=true;
+    const first={entries:true,weights:true,burn:true};
+    for(const k of ['entries','weights','burn']){
+      col(k).onSnapshot(snap=>{
+        if(snap.metadata&&snap.metadata.fromCache&&!snap.docs.length)return;
+        if(first[k]){first[k]=false;
+          if(!snap.docs.length&&Object.keys(S[k]).length){
+            Object.entries(S[k]).forEach(([id,v])=>col(k).doc(id).set(v).catch(()=>{}));loaded[k]=true;return;}}
+        const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});S[k]=o;loaded[k]=true;cache();render();
+      });
+    }
+    profDoc().onSnapshot(s=>{
+      if(!(s.metadata&&s.metadata.fromCache&&!s.exists))loaded.profile=true;
+      if(s.exists){S.profile=s.data();cache();fillSettings();render()}
+      else if(Object.keys(S.profile).length)profDoc().set(S.profile).catch(()=>{});
+    });
+    corosDoc().onSnapshot(s=>{
+      if(!(s.metadata&&s.metadata.fromCache&&!s.exists))loaded.coros=true;
+      if(s.exists){S.coros=s.data()||{};cache();render()}
+    });
+  }catch(e){}
+}
+function syncText(){$('sync-state').textContent=synced?'Saved to your account, so it follows you across devices.':'Saved on this device only.'}
+
+/* ---------- helpers ---------- */
+const dayEntries=d=>Object.values(S.entries).filter(e=>e.date===d).sort((a,b)=>(a.time||'99')<(b.time||'99')?-1:1);
+function mealFor(t){
+  if(!t)return 'Snack';
+  const m=+t.slice(0,2)*60+ +t.slice(3,5);
+  if(m>=240&&m<630)return 'Breakfast';
+  if(m>=630&&m<900)return 'Lunch';
+  if(m>=900&&m<1020)return 'Snack';
+  if(m>=1020&&m<1260)return 'Dinner';
+  return 'Snack';
+}
+const latestFat=()=>Object.values(S.weights).filter(w=>w.bf).sort((a,b)=>a.date<b.date?-1:1).pop()||null;
+function fatText(){
+  const w=latestFat(),[lo,hi]=prof().bf;if(!lo||!hi)return w?`Body fat: ${w.bf}% on ${fmtD(w.date)}. Set a goal range in Setup to compare it.`:'';if(!w)return `Body fat goal: ${lo} to ${hi}%. Add a reading with a weigh-in to track it.`;
+  const lean=w.lb*(1-w.bf/100);
+  return `Body fat: ${w.bf}% on ${fmtD(w.date)}, goal ${lo} to ${hi}%. `+(w.bf>hi?`Keeping your muscle, ${hi}% would be about ${fmt(lean/(1-hi/100))} lb.`:w.bf<lo?'That is below your goal.':'You are in your goal range.');
+}
+const latestWeight=()=>{const w=Object.values(S.weights).sort((a,b)=>a.date<b.date?-1:1);return w.length?w[w.length-1]:null};
+function resting(){
+  const p=prof(),w=latestWeight();
+  if(!w||!p.sex||!p.age||!p.ft)return null;
+  const kg=w.lb*0.45359237,cm=((+p.ft)*12+(+p.inch||0))*2.54;
+  return 10*kg+6.25*cm-5*(+p.age)+(p.sex==='m'?5:-161);
+}
+const maintenance=()=>{const b=resting();return b&&b*(+prof().act||1.2)};
+// COROS days hold active calories only, so resting burn is added here. Typed days are already full totals.
+function burnTotal(b){
+  if(!b)return null;
+  if(b.src!=='coros')return b.kcal>0?b.kcal:null;
+  const rest=resting();return rest?b.active+rest:null;
+}
+function burnAvg(use){
+  const end=todayStr();let v=[];
+  for(let i=1;i<=14;i++){const d=addDays(end,-i),b=burnTotal(S.burn[d]);if(b)v.push(b)}
+  return v.length>=3?v.reduce((a,b)=>a+b)/v.length:null;
+}
+function slope(days){
+  const end=todayStr(),start=addDays(end,-days);
+  const p=Object.values(S.weights).filter(w=>w.date>=start).sort((a,b)=>a.date<b.date?-1:1);
+  if(p.length<3)return null;
+  const x=p.map(w=>(parse(w.date)-parse(p[0].date))/864e5),y=p.map(w=>w.lb),n=p.length;
+  if(x[n-1]<7)return null;
+  const mx=x.reduce((a,b)=>a+b)/n,my=y.reduce((a,b)=>a+b)/n;
+  let nu=0,de=0;for(let i=0;i<n;i++){nu+=(x[i]-mx)*(y[i]-my);de+=(x[i]-mx)**2}
+  return {perWeek:nu/de*7,span:Math.round(x[n-1]),n};
+}
+
+/* ---------- Today ---------- */
+function renderToday(){
+  const d=cur(),t=todayStr(),a=dayEntries(d),tot=sum(a),dg=dayGoal(d),g=dg.g;
+  $('d-lbl').textContent=d===t?'Today':d===addDays(t,-1)?'Yesterday':fmtD(d);
+  $('d-next').disabled=d>=t;
+  const over=tot>g,left=g-tot;
+  $('sum').innerHTML=`<div class="big num">${fmt(tot)}</div>
+    <div class="muted small" style="margin-top:4px">of ${fmt(g)} calories${dg.why?` (${esc(dg.why)})`:''}</div>
+    <div class="bar ${over?'over':''}" role="img" aria-label="${fmt(tot)} of ${fmt(g)} calories"><i style="width:${Math.min(100,g?tot/g*100:0)}%"></i></div>
+    ${over?`<span class="pill">&#9650; ${fmt(-left)} over goal</span>`:`<span class="small muted">${fmt(left)} left</span>`}`+`<div style="margin-top:12px">`+MAC.map(m=>{const v=macSum(a,m),[lo,hi]=macGrams(m,g);return `<div class="mac"><span>${m.n}</span><div class="mbar"><i style="width:${Math.min(100,hi?v/hi*100:0)}%"></i></div><span class="num">${fmt(v)} of ${fmt(lo)}-${fmt(hi)} g</span></div>`}).join('')+(a.length&&!a.every(fullMac)?`<p class="small muted" style="margin:8px 0 0">${a.filter(e=>!fullMac(e)).length} of ${a.length} foods are missing macros, so these are low.</p>`:'')+'</div>';
+  if(!a.length){$('list').innerHTML='<h2>Food log</h2><p class="muted small" style="margin:8px 0 0">Nothing logged for this day yet. Add your first food above.</p>';}
+  else{
+    let h='<h2>Food log</h2>';
+    for(const m of MEALS){
+      const items=a.filter(e=>e.meal===m);if(!items.length)continue;
+      h+=`<div class="meal"><h3><span>${m}</span><span class="num">${fmt(sum(items))}</span></h3>`;
+      for(const e of items)h+=`<button class="item" data-id="${esc(e.id)}"><span class="l">${e.photo?`<img class="thumb" data-ph="${esc(e.photo)}" src="/_blob/${esc(e.photo)}" alt="Photo of ${esc(e.name)}" loading="lazy">`:''}<span>${esc(e.name)}${e.time?` <span class="t num">${esc(e.time)}</span>`:''}${macText(e)?`<br><span class="t">${macText(e)} g</span>`:''}</span></span><span class="num">${fmt(e.kcal)}</span></button>`;
+      h+='</div>';
+    }
+    $('list').innerHTML=h;
+  }
+  // recent foods
+  const cut=addDays(t,-60),map={};
+  for(const e of Object.values(S.entries)){if(e.date<cut)continue;const k=e.name.toLowerCase()+'|'+e.kcal;
+    const o=map[k]||(map[k]={name:e.name,kcal:e.kcal,n:0,last:''});o.n++;for(const m of MAC)if(typeof e[m.e]==='number')o[m.e]=e[m.e];if(e.date>o.last)o.last=e.date}
+  const rec=Object.values(map).sort((a,b)=>b.n-a.n||(a.last<b.last?1:-1)).slice(0,8);
+  $('chips-wrap').hidden=!rec.length||editing!==null;
+  $('chips').innerHTML=rec.map((r,i)=>`<button class="chip" data-i="${i}">${esc(r.name)} <span class="num muted">${fmt(r.kcal)}</span></button>`).join('');
+  $('chips')._rec=rec;
+  const bn=S.burn[d];
+  const typed=bn&&bn.src!=='coros',bt=burnTotal(bn),live=bn&&!typed&&d===t;
+  if(document.activeElement!==$('b-kcal'))$('b-kcal').value=typed?bn.kcal:'';
+  $('b-day').textContent=!bn?'No burn for this day yet.':typed?`${fmt(bn.kcal)} total, typed by you.`
+    :!bt?`${fmt(bn.active)} active from COROS. Fill in sex, age and height in Setup, and log a weight, to add your resting burn.`
+    :live?`${fmt(bn.active)} active so far today. Resting burn adds about ${fmt(resting())} over the full day.`
+    :`${fmt(bt)} total: ${fmt(bn.active)} active from COROS plus about ${fmt(resting())} resting.`;
+  if(bt&&tot&&!live)$('sum').insertAdjacentHTML('beforeend',`<p class="small muted" style="margin:8px 0 0">Burned about ${fmt(bt)}. Net ${tot-bt>0?'+':''}${fmt(tot-bt)}.</p>`);
+  // weight
+  const w=S.weights[d];
+  if(document.activeElement!==$('w-lb'))$('w-lb').value=w?w.lb:'';
+  if(document.activeElement!==$('w-bf'))$('w-bf').value=w&&w.bf?w.bf:'';
+  $('w-fat').textContent=fatText();
+  const lw=latestWeight();
+  if(lw){const df=Math.round((lw.lb-cap())*10)/10;
+    $('w-last').textContent=`Latest: ${lw.lb} lb on ${fmtD(lw.date)}. `+(!cap()?'Set a target weight in Setup to track it.':df>0?`${df} lb above your ${cap()} lb target.`:`${-df} lb below your ${cap()} lb target.`);}
+  else $('w-last').textContent='No weigh-ins yet. Log one to unlock the weight chart and the Why tab.';
+}
+let assetsH=null,pendingPhoto='',uploading=false;
+function showPhoto(){
+  const on=!!(pendingPhoto||photoBlob);$('ph-prev').hidden=!on;$('ph-est').hidden=!(photoBlob&&sampleH);
+  if(photoUrl){URL.revokeObjectURL(photoUrl);photoUrl=null}
+  if(photoBlob)photoUrl=URL.createObjectURL(photoBlob);
+  if(on)$('f-prev').src=photoUrl||'/_blob/'+pendingPhoto;
+}
+async function getAssets(){
+  try{assetsH=window.claude&&claude.use?await claude.use('assets'):null}catch(e){assetsH=null}
+  photoRow();
+}
+let sampleH=null,photoBlob=null,photoUrl=null,estCtl=null,lastEst=null,photoN=0;
+// Photos come first: the typing form stays folded until there is something to check, edit or type.
+function showForm(on){$('f-form').hidden=!on;$('f-type').hidden=on}
+function foldForm(){showForm(!(sampleH&&!editing&&!$('f-name').value&&!$('f-kcal').value))}
+function photoRow(){$('photo-row').hidden=!(assetsH||sampleH)}
+async function getSample(){
+  try{const s=window.claude&&claude.use?await claude.use('sample'):null;
+    if(s&&(await s.limits()).images){sampleH=s;photoRow();showPhoto();foldForm()}}catch(e){}
+}
+function stopEst(){if(estCtl){estCtl.abort();estCtl=null}$('ph-est').textContent=lastEst?'Estimate again':'Estimate calories and macros'}
+const EST_PROMPT=`The photo shows food or drink someone is about to log in a calorie tracker. Estimate the calories, protein, carbohydrates and fat of everything shown that one person would eat. Judge portions from plates, cutlery, packaging and hands. Include likely cooking oil, sauces and dressings. If a nutrition label is readable, use its numbers. If it is a protein shake, say "protein shake" in the name.
+Reply with only JSON: {"food":true,"name":"short name","kcal":650,"protein":35,"carbs":70,"fat":25,"low":550,"high":800,"items":[{"name":"rice","portion":"1 cup","kcal":200}],"unsure":"the biggest thing you could not tell, one short sentence"}
+kcal is the total, low and high its plausible range, protein, carbs and fat are total grams that roughly add up to kcal (4, 4 and 9 calories a gram), items at most 6. If there is no food or drink, reply {"food":false}.`;
+async function estimate(){
+  if(estCtl){stopEst();showForm(true);$('ph-state').textContent='Stopped. Type the numbers, or estimate again.';return}
+  if(!sampleH||!photoBlob)return;
+  if(lastEst&&$('f-name').value===lastEst.name&&!lastEst.keep)$('f-name').value='';
+  const ctl=estCtl=new AbortController(),hint=$('f-name').value.trim().slice(0,200);
+  $('ph-est').textContent='Stop';$('ph-state').textContent='Looking at your photo. This can take up to a minute...';
+  try{
+    const r=await sampleH.json(EST_PROMPT+(hint?`\nThe person describes it as: ${JSON.stringify(hint)}`:''),{images:photoBlob,signal:ctl.signal,cache:false});
+    if(estCtl!==ctl)return;
+    const k=Math.round(Number(r&&r.kcal));
+    if(!r||r.food===false){$('ph-state').textContent='No food found in that photo. Try another photo or type the numbers.';return}
+    if(!(k>=0&&k<=5000)){$('ph-state').textContent='That estimate didn\'t make sense. Try again or type the numbers.';return}
+    if(!$('f-name').value.trim()&&r.name)$('f-name').value=String(r.name).slice(0,80);
+    $('f-kcal').value=k;lastEst={name:$('f-name').value,kcal:k,keep:!!hint};for(const m of MAC){const x=r[m.e]==null?NaN:Math.round(Number(r[m.e]));$('f-'+m.id).value=x>=0&&x<=900?x:''}
+    const lo=Math.round(Number(r.low)),hi=Math.round(Number(r.high)),items=Array.isArray(r.items)?r.items.slice(0,6):[];
+    $('ph-state').textContent=[`Estimate${lo>=0&&hi>=lo?`: likely ${fmt(lo)} to ${fmt(hi)} calories`:''}. Check the numbers, then tap Add. If it got the food wrong, correct the name and tap Estimate again.`,
+      ...items.filter(i=>i&&i.name).map(i=>`${i.name}${i.portion?', '+i.portion:''}${Number(i.kcal)>=0?': '+fmt(Number(i.kcal)):''}`),
+      ...(r.unsure?['Hard to tell: '+r.unsure]:[])].join('\n');
+  }catch(e){
+    if(estCtl!==ctl)return;
+    const c=e&&e.code;
+    if(['not_granted','sampling_disabled','not_declared','capability_disabled','capability_removed','images_unavailable'].includes(c)){sampleH=null;$('ph-est').hidden=true}
+    $('ph-state').textContent=c==='not_granted'?'Photo estimates need your permission to use Claude. Reload the page to be asked again, or type the numbers.'
+      :c==='rate_limited'?'You\'ve hit a Claude usage limit for now. Try later, or type the numbers.'
+      :c==='image_rejected'?'That photo couldn\'t be read. Try another one.'
+      :sampleH?'The estimate failed. Try again, or type the numbers.':'Photo estimates aren\'t available here. Type the numbers instead.';
+  }finally{if(estCtl===ctl){stopEst();showForm(true)}}
+}
+async function shrink(file){
+  let bmp;try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'})}catch(e){bmp=await createImageBitmap(file)}
+  const sc=Math.min(1,1280/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+  c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('encode')),'image/jpeg',.82));
+}
+async function takePhoto(input){
+  const f=input.files&&input.files[0];input.value='';if(!f||!(assetsH||sampleH))return;
+  stopEst();const n=++photoN;$('ph-state').textContent='Reading photo...';
+  let blob;try{blob=await shrink(f)}catch(e){if(n===photoN)$('ph-state').textContent='That photo couldn\'t be read. Try another one.';return}
+  if(n!==photoN)return;
+  photoBlob=blob;pendingPhoto='';showPhoto();
+  // start at once for a new food, but never replace numbers the person typed
+  const mine=$('f-kcal').value!==''&&!(lastEst&&+$('f-kcal').value===lastEst.kcal);
+  if(sampleH&&!editing&&!mine)estimate();else{showForm(true);$('ph-state').textContent='Photo attached.'}
+  if(!assetsH)return;
+  uploading=true;
+  try{const r=await assetsH.upload(blob);if(n===photoN)pendingPhoto=r.id}
+  catch(e){if(n===photoN)note('The photo itself won\'t be saved, but you can still log the food')}
+  finally{if(n===photoN)uploading=false}
+}
+function clearForm(){photoN++;uploading=false;lastEst=null;stopEst();photoBlob=null;pendingPhoto='';showPhoto();$('ph-state').textContent='';editing=null;$('f-name').value='';$('f-kcal').value='';for(const m of MAC)$('f-'+m.id).value='';$('f-meal').value='';$('f-time').value='';
+  $('f-title').textContent='Add food';$('f-save').textContent='Add';$('f-cancel').hidden=true;$('f-del').hidden=true;foldForm();}
+function saveFood(){
+  if(uploading){note('Wait for the photo to finish uploading');return}
+  const name=$('f-name').value.trim(),kcal=Math.round(+$('f-kcal').value);
+  if(!name){note('Enter a food name');$('f-name').focus();return}
+  if(!(kcal>=0)||$('f-kcal').value===''){note('Enter the calories');$('f-kcal').focus();return}
+  const isToday=cur()===todayStr();
+  let time=$('f-time').value;
+  if(!time&&editing&&S.entries[editing])time=S.entries[editing].time||'';
+  if(!time&&!editing)time=isToday?nowT():'';
+  const meal=$('f-meal').value||mealFor(time);
+  const id=editing||uid8();
+  const date=editing&&S.entries[editing]?S.entries[editing].date:cur();
+  const rec={id,date,time,meal,name,kcal};if(pendingPhoto)rec.photo=pendingPhoto;
+  for(const m of MAC){const x=$('f-'+m.id).value;if(x!==''&&+x>=0)rec[m.e]=Math.round(+x)}
+  put('entries',id,rec);
+  clearForm();
+}
+function startEdit(id){
+  photoN++;uploading=false;lastEst=null;stopEst();photoBlob=null;$('ph-state').textContent='';
+  const e=S.entries[id];if(!e)return;editing=id;
+  $('f-name').value=e.name;$('f-kcal').value=e.kcal;for(const m of MAC)$('f-'+m.id).value=typeof e[m.e]==='number'?e[m.e]:'';$('f-meal').value=e.meal;$('f-time').value=e.time||'';
+  pendingPhoto=e.photo||'';showPhoto();
+  showForm(true);$('f-title').textContent='Edit food';$('f-save').textContent='Save changes';$('f-cancel').hidden=false;$('f-del').hidden=false;
+  $('f-name').scrollIntoView({block:'center'});renderToday();
+}
+
+/* ---------- charts ---------- */
+function barPath(x,y,w,h,r){r=Math.min(r,w/2,h);const b=y+h;return `M${x},${b}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${b}Z`}
+function renderTrends(){
+  const end=todayStr(),days=[];for(let i=13;i>=0;i--)days.push(addDays(end,-i));
+  const gs=days.map(goalFor);
+  const tot=days.map(d=>{const a=dayEntries(d);return a.length?sum(a):null});
+  $('lg-goal').textContent=+S.profile.goal?'Goal '+fmt(+S.profile.goal):'Goal, moves with training';
+  if(tot.every(v=>v===null)){$('cal-chart').innerHTML='<p class="muted small">Your chart appears after the first food you log.</p>';$('cal-table').innerHTML='';}
+  else{
+    const mx=Math.max(Math.max(...gs)*1.05,...tot.filter(v=>v!==null)),W=340,H=190,L=8,R=8,T=12,B=26,pw=W-L-R,ph=H-T-B,cw=pw/14,bw=cw*.62;
+    const y=v=>T+ph-v/mx*ph;
+    let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Calories per day for the last 14 days">`;
+    s+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}"/>`;
+    days.forEach((d,i)=>{
+      const x=L+i*cw+(cw-bw)/2,v=tot[i];
+      if(v!==null&&v>0)s+=`<path d="${barPath(x,y(v),bw,y(0)-y(v),4)}" fill="var(--s1)"/>`;
+      s+=`<text x="${L+i*cw+cw/2}" y="${H-8}" text-anchor="middle">${parse(d).getDate()}</text>`;
+      s+=`<rect x="${L+i*cw}" y="${T}" width="${cw}" height="${ph+B}" fill="transparent" data-d="${d}" data-v="${v===null?'':v}" class="hit"/>`;
+    });
+    s+=`<path class="goal" fill="none" pointer-events="none" d="${gs.map((v,i)=>(i?'L':'M')+(L+i*cw)+','+y(v)+'H'+(L+(i+1)*cw)).join('')}"/>`;
+    $('cal-chart').innerHTML=s+'</svg>';
+    $('cal-table').innerHTML='<table class="t"><tr><th>Day</th><th>Calories</th><th>Vs goal</th></tr>'+days.slice().reverse().map((d,i)=>{const v=tot[13-i];return `<tr><td>${fmtD(d)}</td><td class="num">${v===null?'none':fmt(v)}</td><td class="num">${v===null?'':(v-gs[13-i]>0?'+':'')+fmt(v-gs[13-i])}</td></tr>`}).join('')+'</table>';
+  }
+  const ws=Object.values(S.weights).sort((a,b)=>a.date<b.date?-1:1);
+  if(!ws.length){$('wt-chart').innerHTML='<p class="muted small">Log a weigh-in on the Today tab to start this chart.</p>';$('wt-table').innerHTML='';return}
+  const start=addDays(end,-59);let pts=ws.filter(w=>w.date>=start);if(!pts.length)pts=ws.slice(-1);
+  const d0=pts[0].date<addDays(end,-13)?pts[0].date:addDays(end,-13);
+  const span=Math.round((parse(end)-parse(d0))/864e5)||1;
+  const lo=Math.floor(Math.min(cap()||Infinity,...pts.map(p=>p.lb))-1),hi=Math.ceil(Math.max(cap()||0,...pts.map(p=>p.lb))+1);
+  $('lg-cap').hidden=!cap();$('lg-cap').textContent='Target '+cap()+' lb';
+  const W=340,H=190,L=38,R=10,T=12,B=26,pw=W-L-R,ph=H-T-B;
+  const X=d=>L+Math.round((parse(d)-parse(d0))/864e5)/span*pw,Y=v=>T+ph-(v-lo)/(hi-lo)*ph;
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Weight over time">`;
+  s+=`<line class="ax" x1="${L}" x2="${W-R}" y1="${Y(lo)}" y2="${Y(lo)}"/><line class="ax" x1="${L}" x2="${W-R}" y1="${Y(hi)}" y2="${Y(hi)}"/>`;
+  if(cap())s+=`<line class="goal" x1="${L}" x2="${W-R}" y1="${Y(cap())}" y2="${Y(cap())}"/>`;
+  s+=`<text x="${L-6}" y="${Y(hi)+4}" text-anchor="end">${hi}</text><text x="${L-6}" y="${Y(lo)+4}" text-anchor="end">${lo}</text>`;
+  s+=`<text x="${L}" y="${H-8}" text-anchor="start">${fmtD(d0,{month:'short',day:'numeric'})}</text><text x="${W-R}" y="${H-8}" text-anchor="end">${fmtD(end,{month:'short',day:'numeric'})}</text>`;
+  if(pts.length>1)s+=`<polyline fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p=>X(p.date)+','+Y(p.lb)).join(' ')}"/>`;
+  const lp=pts[pts.length-1];
+  s+=`<circle cx="${X(lp.date)}" cy="${Y(lp.lb)}" r="5" fill="var(--s2)" stroke="var(--surface)" stroke-width="2"/>`;
+  pts.forEach(p=>{s+=`<circle class="hit" cx="${X(p.date)}" cy="${Y(p.lb)}" r="11" fill="transparent" data-wd="${p.date}" data-wv="${p.lb}"/>`});
+  $('wt-chart').innerHTML=s+'</svg>';
+  const sl=slope(28);
+  $('wt-tip').textContent=sl?`Trend over the last ${sl.span} days: ${sl.perWeek>0?'+':''}${sl.perWeek.toFixed(1)} lb per week.`:'Tap a point for the date and weight. A trend line needs 3 weigh-ins spread over at least a week.';
+  $('wt-table').innerHTML='<table class="t"><tr><th>Day</th><th>Weight (lb)</th></tr>'+pts.slice().reverse().map(p=>`<tr><td>${fmtD(p.date)}</td><td class="num">${p.lb}</td></tr>`).join('')+'</table>';
+}
+
+/* ---------- Why ---------- */
+function renderWhy(){
+  const pl=+S.profile.goal?null:plan(),g=pl?pl.g:+S.profile.goal||suggestedGoal()||2000,end=todayStr(),days=[];for(let i=1;i<=14;i++)days.push(addDays(end,-i));
+  const info=days.map(d=>{const a=dayEntries(d);return {d,a,t:sum(a)}});
+  const use=info.filter(x=>x.t>=800),n=use.length;
+  const sl=slope(21),bavg=burnAvg(use),mt=bavg||maintenance();
+  $('why-intro').textContent='This compares what you log with what the scale does over the last two weeks. Today is left out because the day is not over.';
+  const cards=[];
+  const lwt=latestWeight();
+  if(lwt&&cap()){const gap=Math.round((lwt.lb-cap())*10)/10;
+    cards.push(`<div class="card ins"><h3>Your target</h3><div class="v num">${gap>0?gap+' lb to go':'Reached'}</div><p>${gap>0?pl?`You are at ${lwt.lb} lb with a target of ${cap()}. Your daily goals average ${fmt(pl.g)}, about ${fmt(pl.cut)} below your burn, so hitting them takes roughly ${Math.ceil(gap*3500/(pl.cut*7))} weeks. Eat more than the average on long run days and less on easy ones.`:`You are at ${lwt.lb} lb with a target of ${cap()}. A steady 500 calorie deficit takes off about 1 lb a week, so roughly ${Math.ceil(gap)} week${Math.ceil(gap)===1?'':'s'}${(burnAvg(null)||maintenance())?`, which means eating around ${fmt((burnAvg(null)||maintenance())-500)} a day`:''}.`:`You are at ${lwt.lb} lb, at or below your target of ${cap()}.`}</p><p class="small muted" style="margin-top:8px">${esc(fatText())}</p></div>`);}
+  const card=(h,v,t)=>cards.push(`<div class="card ins"><h3>${h}</h3>${v?`<div class="v num">${v}</div>`:''}<p>${t}</p></div>`);
+  card('Logging coverage',`${n} of 14`,n>=10?'days had a full log (800 calories or more). That is enough to draw conclusions.':'days had a full log (800 calories or more). The fewer days you log, the less these numbers can explain. Aim for 10 of 14 or better.');
+  if(n<3){card('Not enough yet','','Log at least 3 full days and 3 weigh-ins spread over a week, and this page fills in with your results.');}
+  else{
+    const avg=use.reduce((t,x)=>t+x.t,0)/n;
+    if(mt){const diff=avg-mt;
+      card('Intake vs maintenance',`${diff>0?'+':''}${fmt(diff)} a day`,`You average ${fmt(avg)} calories on logged days. ${bavg?'Your watch data puts your burn at':'Your estimated maintenance is'} ${fmt(mt)}. ${diff>100?`That is a surplus of about ${(diff*7/3500).toFixed(1)} lb a week if it holds.`:diff<-100?'That is a deficit, so your weight should be flat or dropping if the log is complete.':'That is close to break-even.'}`);}
+    else card('Average intake',`${fmt(avg)} a day`,'This is your average on logged days. Add your age, height and activity on the Setup tab, and log a weight, to compare it with an estimate of what you burn.');
+    if(sl){
+      card('Weight trend',`${sl.perWeek>0?'+':''}${sl.perWeek.toFixed(1)} lb a week`,`Based on ${sl.n} weigh-ins over ${sl.span} days. ${Math.abs(sl.perWeek)<0.3?'That is within normal noise, so your weight is roughly flat.':sl.perWeek>0?'Your weight is rising.':'Your weight is falling.'}`);
+      const implied=avg-sl.perWeek*500;
+      if(mt&&sl.perWeek>0.3){
+        const gap=mt-implied;
+        card('What the scale implies',`${fmt(implied)} burned a day`,gap>150?`Given your gain, you burn closer to ${fmt(implied)} a day than the ${fmt(mt)} estimate, or about ${fmt(gap)} of daily food is missing from the log. Common misses are drinks, cooking oil, sauces, bites while cooking, and weekend meals.`:'Your logged intake roughly explains the gain. To slow it, the log points to portion size or how often you eat, which the cards below break down.');}
+      else if(sl.perWeek>0.3)card('What the scale implies','',`Your intake of ${fmt(avg)} a day and a gain of ${sl.perWeek.toFixed(1)} lb a week suggest you burn about ${fmt(implied)} a day. Fill in Setup to compare that with an estimate.`);
+    }
+    // protein shakes: the suspected cause, so they get their own answer
+    const shakes=use.flatMap(x=>x.a).filter(isShake),sk=sum(shakes)/n,surplus=mt?avg-mt:null;
+    if(!shakes.length)card('Protein shakes','None logged','If you drink them, log every one with "shake" in the name, milk and add-ins included. This card then shows whether they explain your weight gain.');
+    else card('Protein shakes',`${fmt(sk)} a day`,`${shakes.length} shake${shakes.length===1?'':'s'} over ${n} logged days, ${Math.round(sk/avg*100)}% of your calories. `+(surplus===null?'Fill in Setup and log a weight to see whether they push you over what you burn.'
+      :surplus<=100?'You are not eating clearly more than you burn, so on these days shakes are not causing a gain.'
+      :sk>=surplus?`You eat about ${fmt(surplus)} a day more than you burn, and the shakes alone cover that. Cutting back on them is the simplest fix.`
+      :`You eat about ${fmt(surplus)} a day more than you burn. Shakes account for up to ${Math.round(sk/surplus*100)}% of that, so something else matters too.`)+' Counts foods with "shake", "whey", "casein", "protein powder" or "protein drink" in the name.');
+    const pd=use.filter(x=>sum(x.a.filter(hasP))>=.7*x.t);
+    if(pd.length>=3&&lwt){const pa=pd.reduce((t,x)=>t+sumP(x.a),0)/pd.length,kg=lwt.lb*.45359237,a1=Math.round(kg*1.2/5)*5,a2=Math.round(kg*2/5)*5;
+      card('Protein',`${fmt(pa)} g a day`,`Sports nutrition guidance for people training hard is about ${a1} to ${a2} g a day at your weight. `+(pa>a2?'You are above that. The extra is not harmful for most healthy people, but it is an easy place to cut calories.':pa<a1?'You are below that, so cut calories from other foods first.':'You are inside that range.')+` Your own macro target is ${macGrams(MAC[0],g).join(' to ')} g. Based on ${pd.length} days with protein logged.`);}
+    else card('Protein','','Add protein grams to most of what you eat for 3 full days to see whether you are getting more than you need.');
+    const md=use.filter(x=>sum(x.a.filter(fullMac))>=.7*x.t);
+    if(md.length>=3){const all3=md.flatMap(x=>x.a).filter(fullMac),kc=MAC.map(m=>macSum(all3,m)*m.cal),tk=kc.reduce((a,b)=>a+b)||1;
+      card('Your macro split','',`Average over ${md.length} days with macros logged, against your targets.`+MAC.map((m,i)=>{const p=Math.round(kc[i]/tk*100),[lo,hi]=prof().mac[m.k];return `<div class="mrow"><span>${m.n}</span><div class="mbar"><i style="width:${p}%"></i></div><b>${p}%</b></div><p class="small muted">Target ${lo} to ${hi}%, ${p<lo?'below':p>hi?'above':'in range'}</p>`}).join(''));}
+    else card('Your macro split','','Log protein, carbs and fat for most of what you eat on 3 full days to compare your split with your targets.');
+    // meal shares
+    const all=use.flatMap(x=>x.a),total=sum(all),by={};MEALS.forEach(m=>by[m]=0);all.forEach(e=>by[e.meal]=(by[e.meal]||0)+e.kcal);
+    card('Where the calories go','','Share of your logged calories by meal.'+MEALS.map(m=>{const p=total?by[m]/total*100:0;return `<div class="mrow"><span>${m}</span><div class="mbar"><i style="width:${p}%"></i></div><b>${Math.round(p)}%</b></div>`}).join(''));
+    // late night
+    const late=all.filter(e=>e.time&&e.time>='20:00').reduce((t,e)=>t+e.kcal,0),lp=total?late/total*100:0;
+    if(all.some(e=>e.time))card('After 8 pm',`${Math.round(lp)}% of calories`,lp>=20?`About ${fmt(late/n)} calories a day land after 8 pm. Evening eating is easy to underestimate, and it is the first place to look.`:lp>=10?`About ${fmt(late/n)} calories a day land after 8 pm. Not extreme, but worth watching.`:'Very little of your eating happens late. This is not the driver.');
+    // weekend vs weekday
+    const wk=use.filter(x=>![0,6].includes(parse(x.d).getDay())),we=use.filter(x=>[0,6].includes(parse(x.d).getDay()));
+    if(wk.length>=2&&we.length>=2){const a1=wk.reduce((t,x)=>t+x.t,0)/wk.length,a2=we.reduce((t,x)=>t+x.t,0)/we.length,df=a2-a1;
+      card('Weekends vs weekdays',`${df>0?'+':''}${fmt(df)} on weekends`,`Weekdays average ${fmt(a1)} and weekends ${fmt(a2)}. ${df>300?'A gap that size can erase a weekday deficit: 2 days at +'+fmt(df)+' adds about '+fmt(df*2)+' calories a week.':'The difference is small.'}`);}
+    // top foods
+    const fm={};all.forEach(e=>{const k=e.name.trim().toLowerCase();const o=fm[k]||(fm[k]={name:e.name,n:0,k:0});o.n++;o.k+=e.kcal});
+    const top=Object.values(fm).sort((a,b)=>b.k-a.k).slice(0,5);
+    card('Biggest foods','','Your top five by total calories.<ol class="top">'+top.map(f=>`<li>${esc(f.name)}: ${fmt(f.k)} calories (${f.n}x)</li>`).join('')+'</ol>');
+    const overDays=use.filter(x=>x.t>goalFor(x.d)+300).length;
+    card('Days well over goal',`${overDays} of ${n}`,overDays?`Days more than 300 calories over that day's goal. A few big days add up faster than steady small ones.`:`No logged day ran more than 300 over its goal.`);
+  }
+  cards.push('<div class="card ins"><h3>Keep in mind</h3><p class="small muted">Daily weight swings by 2 to 4 lb from water, salt and hormones, so judge the trend over two weeks or more. If your log is complete, your maintenance estimate is reasonable and your weight still climbs without a clear reason, mention it to your doctor.</p></div>');
+  $('why').innerHTML=cards.join('');
+}
+
+/* ---------- COROS sync: reads daily active calories through the viewer's COROS connector ---------- */
+let mcpH=null,syncing=false,lastSync=0;
+function corosText(r){
+  let t=((r&&r.content)||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n')||(typeof (r&&r.payload)==='string'?r.payload:'');
+  if(/^\s*"/.test(t)){try{const j=JSON.parse(t);if(typeof j==='string')t=j}catch(e){}}
+  return t;
+}
+function parseBurn(t){
+  const out=[],re=/---\s*(\d{4})-?(\d\d)-?(\d\d)\s*---([\s\S]*?)(?=---\s*\d{4}|$)/g;let m;
+  while((m=re.exec(t))){
+    const c=/Calories:\s*([\d,]+)/i.exec(m[4]),st=/Steps:\s*([\d,]+)/i.exec(m[4]);if(!c)continue;
+    const n=x=>+x.replace(/,/g,''),active=n(c[1]);
+    if(active>0||(st&&n(st[1])>0))out.push({date:`${m[1]}-${m[2]}-${m[3]}`,active});
+  }
+  return out;
+}
+function parseUser(t){
+  const h=/Height:\s*([\d.]+)\s*cm/i.exec(t),a=/Age:\s*(\d+)/i.exec(t),g=/Gender:\s*(male|female)/i.exec(t),o={};
+  if(h){const inch=Math.round(+h[1]/2.54*2)/2;o.ft=Math.floor(inch/12);o.inch=inch%12}
+  if(a)o.age=+a[1];if(g)o.sex=g[1].toLowerCase()==='male'?'m':'f';
+  return o;
+}
+function corosError(e){
+  const c=e&&e.code;
+  return c==='needs_reauth'?'COROS needs you to sign in again. Reconnect it in Claude under Settings, Connectors.'
+    :c==='server_not_connected'||c==='server_not_found'?'COROS isn\'t connected. Add it in Claude under Settings, Connectors.'
+    :c==='selection_required'?'You have more than one COROS connector. Tap Sync COROS and choose one.'
+    :c==='approval_required'||c==='not_in_manifest'||c==='consent_required'?'This page needs your permission to read COROS. Tap Sync COROS and allow it.'
+    :c==='blocked_by_policy'||c==='not_granted'||c==='capability_disabled'||c==='held_export'?'COROS sync isn\'t available in this view.'
+    :c==='server_unavailable'||c==='rate_limited'?'COROS isn\'t answering right now. Try again in a few minutes.'
+    :'COROS sync failed. Try again in a few minutes.';
+}
+// Wait for the saved log first, so a sync never replaces a total typed on another device.
+async function logLoaded(){
+  if(!db_on)return true;
+  for(let i=0;i<50;i++){if(loaded.burn&&loaded.profile&&loaded.weights&&loaded.coros)return true;await new Promise(r=>setTimeout(r,200))}
+  return false;
+}
+async function syncCoros(){
+  if(!mcpH||syncing)return;
+  syncing=true;$('c-sync').disabled=$('r-sync').disabled=true;$('c-state').textContent=$('r-state').textContent='Syncing...';
+  try{
+    if(!await logLoaded()){$('c-state').textContent='Your saved log hasn\'t loaded yet. Try again in a moment.';return}
+    const res=await mcpH.callTool('COROS','queryDailyHealthData',{days:15,metrics:'steps'},{cache:{refresh:true}});
+    const days=parseBurn(corosText(res));
+    if(!days.length){$('c-state').textContent='COROS answered, but with no daily calories. Open the COROS app to sync your watch, then try again.';return}
+    for(const x of days){
+      const old=S.burn[x.date];
+      if(old&&(old.src!=='coros'||old.active===x.active))continue;
+      await put('burn',x.date,{date:x.date,active:x.active,src:'coros'});
+    }
+    lastSync=Date.now();
+    $('c-state').textContent='Synced at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. COROS updates after your watch syncs to its app.';
+    const p=S.profile;
+    if(!p.sex||!p.age||!p.ft){try{
+      const u=parseUser(corosText(await mcpH.callTool('COROS','queryUserInfo',{}))),q=Object.assign({},S.profile);
+      if(!q.sex&&u.sex)q.sex=u.sex;if(!q.age&&u.age)q.age=u.age;if(!q.ft&&u.ft){q.ft=u.ft;q.inch=u.inch}
+      if(JSON.stringify(q)!==JSON.stringify(S.profile)){await saveProfile(q);fillSettings()}
+    }catch(e){}}
+    $('r-state').textContent='Syncing your other stats...';
+    const miss=await syncStats();
+    $('r-state').textContent=miss.length?`Synced, except ${miss.join(', ')}. Try again in a few minutes.`:$('c-state').textContent;
+  }catch(e){$('c-state').textContent=corosError(e)}
+  finally{syncing=false;$('c-sync').disabled=$('r-sync').disabled=false;if(/^Syncing/.test($('r-state').textContent))$('r-state').textContent=$('c-state').textContent}
+}
+/* ---------- the other COROS stats: one saved document {days:{date:{...}}, fit, runs, prs} ---------- */
+const mins=t=>{const h=/(\d+)\s*h/.exec(t),m=/(\d+)\s*min/.exec(t);return h||m?(h?+h[1]*60:0)+(m?+m[1]:0):undefined};
+const num=(re,t)=>{const m=re.exec(t);return m?+m[1].replace(/,/g,''):undefined};
+const iso=(a,b,c)=>`${a}-${b}-${c}`;
+const clean=o=>JSON.parse(JSON.stringify(o));
+function parseHealth(t){
+  const o={},re=/---\s*(\d{4})-?(\d\d)-?(\d\d)\s*---([\s\S]*?)(?=---\s*\d{4}|$)/g;let m;
+  while((m=re.exec(t))){const b=m[4],ex=/Exercise:\s*([^\n|]+)/.exec(b);
+    o[iso(m[1],m[2],m[3])]={steps:num(/Steps:\s*([\d,]+)/,b),ex:ex?mins(ex[1]):undefined,stress:num(/Average Stress:\s*(\d+)/,b),
+      hr:num(/\n\s*Heart Rate:\s*Avg\s*(\d+)/,b),hrMin:num(/\n\s*Heart Rate:[^\n]*Min\s*(\d+)/,b),hrMax:num(/\n\s*Heart Rate:[^\n]*Max\s*(\d+)/,b),rhr:num(/Test RHR:\s*(\d+)/,b)}}
+  return o;
+}
+function parseSleep(t){
+  const o={},re=/(?:^|\n)(\d{4}-\d\d-\d\d)\n([\s\S]*?)(?=\n\d{4}-\d\d-\d\d\n|$)/g;let m;
+  while((m=re.exec(t))){const b=m[2],d=/Daily Sleep:\s*([^\n(]+)/.exec(b),v=d?mins(d[1]):undefined;if(!v)continue;
+    o[m[1]]={sleep:v,score:num(/Sleep Score:\s*(\d+)/,b),deep:num(/Deep Sleep Ratio:\s*(\d+)/,b),rem:num(/REM Ratio:\s*(\d+)/,b),light:num(/Light Sleep Ratio:\s*(\d+)/,b),awake:num(/Awake Time:[^\n]*?(\d+)\s*min/,b)}}
+  return o;
+}
+function parseHrv(t){
+  const o={},re=/(\d{4}-\d\d-\d\d):\s*\n\s*HRV Avg:\s*(\d+)\s*ms(?:\s*\S\s*([A-Za-z ]+))?(?:\s*\n\s*Normal Range:\s*(\d+)\s*-\s*(\d+))?/g;let m;
+  while((m=re.exec(t)))o[m[1]]={hrv:+m[2],hrvNote:m[3]?m[3].trim():undefined,hrvLo:m[4]?+m[4]:undefined,hrvHi:m[5]?+m[5]:undefined};
+  return o;
+}
+function parseEvoDays(t){
+  const o={},re=/(?:^|\n)(\d{4}-\d\d-\d\d): ([^\n]+)/g;let m;
+  while((m=re.exec(t))){const b=m[2];o[m[1]]={vo2:num(/VO2max\s*([\d.]+)/,b),level:num(/running level\s*([\d.]+)/,b),load:num(/load 7-day\s*([\d.]+)/,b),base:num(/load 6-week\s*([\d.]+)/,b),ratio:num(/ratio\s*([\d.]+)/,b),thr:num(/threshold HR\s*(\d+)/,b)}}
+  return o;
+}
+function parseLoadNotes(t){
+  const o={},re=/(\d{4}-\d\d-\d\d)\nComment:\s*([^\n]+)/g;let m;while((m=re.exec(t)))o[m[1]]={loadNote:m[2].trim()};return o;
+}
+function parseFit(t){
+  const g=k=>{const m=new RegExp('(?:^|\\n)'+k+':\\s*([^\\n]+)').exec(t);return m?m[1].trim():undefined};
+  const o={vo2:g('VO2max'),level:g('Running Level'),pace:g('Threshold Pace'),k5:g('5 km Prediction'),k10:g('10 km Prediction'),half:g('Half Marathon Prediction'),full:g('Marathon Prediction')};
+  return Object.values(o).some(Boolean)?o:null;
+}
+function parseRuns(t){
+  return t.split(/\n(?=\d+\. )/).map(b=>{
+    const h=/^\d+\. (.+?) \S (\d{4}-\d\d-\d\d)/.exec(b);if(!h)return null;
+    const du=/Duration:\s*([\d:]+)/.exec(b),l=/Location:\s*([^\n]+)/.exec(b);
+    return {type:h[1],date:h[2],name:l?l[1].trim():h[1],dur:du?du[1]:undefined,km:num(/Distance:\s*([\d.]+)\s*km/,b),hr:num(/Avg HR:\s*(\d+)/,b),kcal:num(/Calories:\s*([\d,]+)/,b)};
+  }).filter(Boolean);
+}
+function parsePlan(t){
+  const o=[],L=t.split('\n');let d=null,x=null;
+  L.forEach((l,i)=>{l=l.trim();
+    if(/^\d{4}-\d\d-\d\d$/.test(l)){d=l;x=null}
+    else if(d&&l&&!/^Plan ID:/.test(l)&&/^\s*(Plan ID|idInPlan):/.test(L[i+1]||'')){x={date:d,name:l};o.push(x)}
+    else if(x){const e=/^Estimated Time:\s*([\d:]+)/.exec(l),k=/^Distance:\s*([\d.]+)\s*km/.exec(l);if(e)x.min=Math.round(secs(e[1])/60);if(k)x.km=+k[1]}});
+  return o;
+}
+function parsePrs(t){
+  const o=[],re=/(?:^|\n)([^\n:]+): (.+?) \((\d{4}-\d\d-\d\d)/g;let m;while((m=re.exec(t)))o.push({name:m[1],val:m[2],date:m[3]});return o;
+}
+async function syncStats(){
+  const t=todayStr(),k=s=>s.replace(/-/g,''),ask=async(tool,input)=>{
+    try{return corosText(await mcpH.callTool('COROS',tool,input,{cache:{refresh:true}}))}
+    catch(e){if(!e||!e.retryable)throw e;await new Promise(r=>setTimeout(r,Math.min(e.retryAfterMs||1500,10000)));return corosText(await mcpH.callTool('COROS',tool,input,{cache:{refresh:true}}))}};
+  const days={},add=o=>{let n=0;for(const d in o){days[d]=Object.assign(days[d]||{},clean(o[d]));n++}return n},out={},miss=[];
+  const old=(S.coros&&S.coros.days)||{},needOld=![7,8,9,10,11,12,13].some(i=>old[addDays(t,-i)]&&old[addDays(t,-i)].hrv);
+  const jobs=[
+    ['heart rate and stress',async()=>add(parseHealth(await ask('queryDailyHealthData',{days:14,metrics:'all'})))],
+    ['sleep',async()=>add(parseSleep(await ask('querySleepOverview',{days:14})))],
+    ['HRV',async()=>add(parseHrv(await ask('querySleepHrv',{days:7})))],
+    ['fitness',async()=>out.fit=parseFit(await ask('queryEvoLab',{section:'overview'}))],
+    ['training load',async()=>add(parseEvoDays(await ask('queryEvoLab',{section:'overview',days:28})))],
+    ['recovery',async()=>{const x=await ask('queryEvoLab',{section:'recovery'});const v=num(/Recovery:\s*(\d+)/,x);if(v===undefined)return 0;
+      const l=/Level:\s*([^\n]+)/.exec(x),f=/Full Recovery:\s*([^\n]+)/.exec(x);out.rec=clean({pct:v,level:l?l[1].trim():undefined,full:f?f[1].trim():undefined,date:t});return 1}],
+    ['workouts',async()=>{const x=await ask('querySportRecords',{startDate:k(addDays(t,-27)),endDate:k(t),limit:100});const a=parseRuns(x);if(a.length||/\(0 records\)/.test(x)){out.runs=a;return 1}return 0}],
+    ['planned workouts',async()=>{const x=await ask('queryTrainingSchedule',{startDate:k(t),endDate:k(addDays(t,7))});out.plan=parsePlan(x);return 1}],
+    ['personal records',async()=>{const a=parsePrs(await ask('queryPersonalRecords',{sport:'run'}));if(a.length)out.prs=a;return a.length}]
+  ];
+  const optional=[async()=>add(parseLoadNotes(await ask('queryEvoLab',{section:'trainingLoad',days:7})))];
+  if(needOld)optional.push(async()=>add(parseHrv(await ask('querySleepHrv',{startDate:k(addDays(t,-13)),endDate:k(addDays(t,-7))}))));
+  const queue=[...jobs.map(([n,f])=>async()=>{try{if(!await f())miss.push(n)}catch(e){miss.push(n)}}),...optional.map(f=>async()=>{try{await f()}catch(e){}})];
+  await Promise.all([0,1,2].map(async()=>{while(queue.length)await queue.shift()()}));
+  const prev=S.coros||{},all=Object.assign({},prev.days),cut=addDays(t,-365);
+  for(const d in days)all[d]=Object.assign({},all[d],days[d]);
+  for(const d in all)if(d<cut)delete all[d];
+  if(out.fit||out.rec||out.runs||out.prs||Object.keys(days).length){
+    S.coros=clean(Object.assign({},prev,Object.fromEntries(Object.entries(out).filter(([,v])=>v)),{days:all}));
+    cache();render();
+    if(dbh){try{await corosDoc().set(S.coros)}catch(e){note('COROS stats saved on this device only')}}
+  }
+  return miss;
+}
+const hm=m=>`${Math.floor(m/60)}h ${Math.round(m%60)}m`;
+const mi=km=>km/1.609344;
+const clock=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=Math.round(s%60);return h?`${h}:${pad(m)}:${pad(x)}`:`${m}:${pad(x)}`};
+const secs=t=>String(t).split(':').reduce((a,b)=>a*60+ +b,0);
+const perMile=p=>{const m=/(\d+):(\d\d)/.exec(p||'');return m?clock(Math.round((+m[1]*60+ +m[2])*1.609344))+' /mi':p};
+const METRICS={
+  sleep:{name:'Sleep',bar:1,f:hm},score:{name:'Sleep score',f:v=>v},hrv:{name:'HRV',f:v=>v+' ms'},rhr:{name:'Resting HR',f:v=>v+' bpm'},
+  hr:{name:'Average HR',f:v=>v+' bpm'},stress:{name:'Stress',f:v=>v},steps:{name:'Steps',bar:1,f:fmt},ex:{name:'Exercise',bar:1,f:hm},load:{name:'7-day load',f:v=>v},vo2:{name:'VO2 max',f:v=>v}};
+let pick='sleep';
+function renderCoros(){
+  const c=S.coros||{},D=c.days||{},t=todayStr(),has=Object.keys(D).length||c.fit||c.runs||c.prs;
+  $('r-body').hidden=!has;
+  if(!has){$('r-now').innerHTML='<p class="small muted" style="margin:12px 0 0">Sleep, HRV, fitness and workouts appear here after the first sync.</p>';return}
+  const last=k=>{const d=Object.keys(D).filter(d=>D[d][k]!==undefined&&d<=t).sort().pop();return d?{d,v:D[d][k],x:D[d]}:null};
+  const when=d=>d===t?'today':d===addDays(t,-1)?'yesterday':fmtD(d,{month:'short',day:'numeric'});
+  const tile=(k,v,n)=>`<div class="tile"><div class="k">${esc(k)}</div><div class="v num">${esc(v)}</div><div class="n">${esc(n)}</div></div>`;
+  const sl=last('sleep'),hv=last('hrv'),rh=last('rhr'),st=last('stress'),ld=last('load'),T=[];
+  if(c.rec)T.push(tile('Recovery',c.rec.pct+'%',(c.rec.level||'')+(c.rec.date===t?'':', '+when(c.rec.date))));
+  if(sl)T.push(tile('Sleep',hm(sl.v),(sl.x.score?'Score '+sl.x.score+', ':'')+(sl.d===t?'last night':when(sl.d))));
+  if(hv)T.push(tile('HRV',hv.v+' ms',(hv.x.hrvNote||'')+(hv.x.hrvLo?`, usual ${hv.x.hrvLo} to ${hv.x.hrvHi}`:'')+(hv.d===t?'':', '+when(hv.d))));
+  if(rh)T.push(tile('Resting HR',rh.v+' bpm',when(rh.d)));
+  if(st)T.push(tile('Stress',st.v,'average, '+when(st.d)));
+  if(ld)T.push(tile('7-day load',ld.v,[ld.x.loadNote,ld.x.base?'6-week '+ld.x.base:''].filter(Boolean).join(', ')||when(ld.d)));
+  $('r-now').innerHTML=`<div class="tiles">${T.join('')}</div>`;
+  // chart
+  const days=[];for(let i=13;i>=0;i--)days.push(addDays(t,-i));
+  const M=METRICS[pick],vals=days.map(d=>D[d]&&D[d][pick]!==undefined?D[d][pick]:null),got=vals.filter(v=>v!==null);
+  $('r-pick').innerHTML=Object.entries(METRICS).map(([k,m])=>`<button class="chip" type="button" data-m="${k}" aria-pressed="${k===pick}">${m.name}</button>`).join('');
+  if(!got.length){$('r-chart').innerHTML='<p class="muted small">COROS has no data for this in the last 14 days.</p>';$('r-tip').textContent='';$('r-table').innerHTML=''}
+  else{
+    const W=340,H=180,L=8,R=8,Tp=18,B=26,cw=(W-L-R)/14,ph=H-Tp-B;let lo=Math.min(...got),hi=Math.max(...got);
+    if(M.bar)lo=0;else{const g=Math.max((hi-lo)*.15,1);lo-=g;hi+=g}if(hi===lo)hi=lo+1;
+    const X=i=>L+i*cw+cw/2,Y=v=>Tp+ph-(v-lo)/(hi-lo)*ph;
+    let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${M.name}, last 14 days"><line class="ax" x1="${L}" x2="${W-R}" y1="${Tp+ph}" y2="${Tp+ph}"/>`;
+    if(!M.bar){const pts=vals.map((v,i)=>v===null?null:[X(i),Y(v)]).filter(Boolean);s+=`<polyline fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round" points="${pts.map(p=>p.join()).join(' ')}"/>`}
+    vals.forEach((v,i)=>{
+      if(v!==null)s+=M.bar?(v>0?`<path d="${barPath(X(i)-cw*.31,Y(v),cw*.62,Y(0)-Y(v),4)}" fill="var(--s1)"/>`:''):`<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="var(--s1)" stroke="var(--surface)" stroke-width="2"/>`;
+      s+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${parse(days[i]).getDate()}</text><rect x="${L+i*cw}" y="0" width="${cw}" height="${H}" fill="transparent" data-i="${i}" data-t="${esc(fmtD(days[i])+': '+(v===null?'no data':M.f(v)))}"/>`});
+    const li=vals.reduce((a,v,i)=>v===null?a:i,0);if(!M.bar)s+=`<text x="${Math.min(X(li),W-R-24)}" y="${Math.max(10,Y(vals[li])-8)}" text-anchor="middle">${esc(M.f(vals[li]))}</text>`;
+    $('r-chart').innerHTML=s+'</svg>';
+    const av=got.reduce((a,b)=>a+b)/got.length;
+    $('r-tip').textContent=`Average ${M.f(pick==='vo2'?Math.round(av*10)/10:Math.round(av))}. Tap a day for its number.`;
+    $('r-table').innerHTML=`<table class="t"><tr><th>Day</th><th>${M.name}</th></tr>`+days.map((d,i)=>`<tr><td>${fmtD(d)}</td><td class="num">${vals[i]===null?'none':esc(M.f(vals[i]))}</td></tr>`).reverse().join('')+'</table>';
+  }
+  const table=(rows,h)=>`<table class="t">${h||''}${rows.map(r=>`<tr>${r.map((x,i)=>`<td${i?' class="num"':''}>${esc(x)}</td>`).join('')}</tr>`).join('')}</table>`;
+  const f=c.fit||{},thr=last('thr');
+  const up=(c.plan||[]).filter(x=>x.date>=t);
+  $('r-plan').hidden=!up.length;
+  $('r-plan').innerHTML='<h2>Coming up</h2><p class="small muted" style="margin:6px 0 10px">Planned on your watch, with each day\'s calorie goal.</p>'+up.map(x=>`<div class="wk"><span>${esc(x.name)}<br><span class="small muted">${esc(fmtD(x.date))}${x.min?', '+hm(x.min):''}</span></span><span class="num">${fmt(goalFor(x.date))}</span></div>`).join('');
+  $('r-fit').hidden=!c.fit;
+  $('r-fit').innerHTML='<h2>Fitness</h2>'+table([['VO2 max',f.vo2],['Running level',f.level],['Threshold pace',f.pace&&perMile(f.pace)],['Threshold HR',thr&&thr.v+' bpm'],['Predicted 5K',f.k5],['Predicted 10K',f.k10],['Predicted half marathon',f.half],['Predicted marathon',f.full]].filter(r=>r[1]));
+  const runs=c.runs||[],isRun=x=>/run/i.test(x.type)&&x.km,miles=(a,b)=>runs.filter(x=>isRun(x)&&x.date>addDays(t,-b)&&x.date<=addDays(t,-a)).reduce((s,x)=>s+mi(x.km),0);
+  $('r-work').hidden=!c.runs;
+  $('r-work').innerHTML=`<h2>Workouts</h2><div class="tiles">${tile('Miles run, last 7 days',miles(0,7).toFixed(1),`${miles(7,14).toFixed(1)} the 7 days before`)}${tile('Weekly average',(miles(0,28)/4).toFixed(1),'miles, last 4 weeks')}</div><div style="margin-top:12px">`+
+    runs.slice(0,10).map(x=>`<div class="wk"><span>${esc(x.name)}<br><span class="small muted">${esc(fmtD(x.date))}${x.name===x.type?'':', '+esc(x.type)}</span></span><span class="num">${x.km?mi(x.km).toFixed(1)+' mi':esc(x.dur||'')}<br><span class="small muted">${x.km&&x.dur&&isRun(x)?clock(Math.round(secs(x.dur)/mi(x.km)))+' /mi':x.km?esc(x.dur||''):''}${x.hr?(x.km?', ':'')+esc(x.hr)+' bpm':''}</span></span></div>`).join('')+'</div>';
+  const pv=v=>{const k=/^([\d.]+) km$/.exec(v),m=/^([\d.]+) m$/.exec(v);return k?mi(+k[1]).toFixed(1)+' mi':m?fmt(+m[1]*3.28084)+' ft':v};
+  $('r-pr').hidden=!(c.prs&&c.prs.length);
+  $('r-pr').innerHTML='<h2>Personal records</h2>'+table((c.prs||[]).map(p=>[p.name,pv(p.val),fmtD(p.date,{month:'short',day:'numeric',year:'numeric'})]));
+}
+async function startCoros(){
+  try{mcpH=window.claude&&claude.use?await claude.use('mcp'):null}catch(e){mcpH=null}
+  if(!mcpH){$('c-sync').hidden=$('r-sync').hidden=true;$('r-state').textContent=$('c-state').textContent='COROS sync works when you open this page in Claude.';return}
+  syncCoros();
+}
+
+/* ---------- Setup ---------- */
+function fillSettings(){
+  if(document.getElementById('p-setup').contains(document.activeElement))return;
+  const p=prof();$('s-sex').value=p.sex||'';$('s-age').value=p.age||'';$('s-ft').value=p.ft||'';$('s-in').value=p.inch??'';
+  $('s-act').value=p.act||'1.2';$('s-goal').value=p.goal||'';$('s-cap').value=p.cap||'';[$('s-bflo').value,$('s-bfhi').value]=[p.bf[0]||'',p.bf[1]||''];
+  for(const m of MAC)[$(`s-${m.k}lo`).value,$(`s-${m.k}hi`).value]=p.mac[m.k];
+}
+function renderSetup(){
+  $('mac-est').textContent='At today\'s '+fmt(goalFor(todayStr()))+' calories: '+MAC.map(m=>m.n.toLowerCase()+' '+macGrams(m,goalFor(todayStr())).join(' to ')+' g').join(', ')+'.';
+  const mt=maintenance();
+  $('s-goal').placeholder='By training';
+  $('est').textContent=mt?`Estimated maintenance: about ${fmt(mt)} calories a day at ${latestWeight().lb} lb.`:'Fill in sex, age and height, and log a weight on the Today tab, to see your estimated maintenance.';
+}
+
+function render(){renderToday();renderTrends();renderWhy();renderCoros();renderSetup();}
+
+/* ---------- events ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  ['today','trends','why','coros','setup'].forEach(t=>$('p-'+t).hidden=t!==b.dataset.tab);
+  window.scrollTo(0,0);
+}));
+$('d-prev').onclick=()=>{viewDate=addDays(cur(),-1);renderToday()};
+$('d-next').onclick=()=>{const n=addDays(cur(),1);viewDate=n>=todayStr()?null:n;renderToday()};
+$('d-lbl').onclick=()=>{viewDate=null;renderToday()};
+$('f-save').onclick=saveFood;
+$('f-cancel').onclick=()=>{clearForm();renderToday()};
+$('f-del').onclick=()=>{if(editing){del('entries',editing);clearForm()}};
+['f-name','f-kcal'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key==='Enter')saveFood()}));
+$('list').addEventListener('click',e=>{
+  const im=e.target.closest('.thumb');if(im){$('lb-img').src='/_blob/'+im.dataset.ph;$('lightbox').hidden=false;return}
+  const b=e.target.closest('.item');if(b)startEdit(b.dataset.id)});
+$('lightbox').onclick=()=>{$('lightbox').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('lightbox').hidden=true});
+$('ph-cam').onclick=()=>$('f-photo-cam').click();
+$('ph-pick').onclick=()=>$('f-photo-pick').click();
+$('f-photo-cam').onchange=e=>takePhoto(e.target);
+$('f-photo-pick').onchange=e=>takePhoto(e.target);
+$('ph-est').onclick=estimate;
+$('f-type').onclick=()=>{showForm(true);$('f-name').focus()};
+$('f-form').addEventListener('input',()=>showForm(true));
+$('ph-clear').onclick=()=>{photoN++;uploading=false;stopEst();photoBlob=null;pendingPhoto='';showPhoto();$('ph-state').textContent=''};
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;const r=$('chips')._rec[+b.dataset.i];if(!r)return;
+  const isToday=cur()===todayStr(),time=isToday?nowT():'',id=uid8();
+  const rec={id,date:cur(),time,meal:mealFor(time),name:r.name,kcal:r.kcal};for(const m of MAC)if(typeof r[m.e]==='number')rec[m.e]=r[m.e];put('entries',id,rec);note('Added '+r.name);
+});
+$('b-save').onclick=()=>{
+  const old=S.burn[cur()];
+  if($('b-kcal').value===''&&old&&old.src!=='coros'){del('burn',cur()).then(()=>syncCoros());note('Typed total removed');return}
+  const v=Math.round(+$('b-kcal').value);
+  if(!(v>=500&&v<=10000)){note('Enter the day total in calories');return}
+  const d=cur();put('burn',d,{date:d,kcal:v});note('Saved');
+};
+$('w-save').onclick=()=>{
+  const v=Math.round(+$('w-lb').value*10)/10;
+  if(!(v>=50&&v<=900)){note('Enter your weight in pounds');return}
+  const bf=Math.round(+$('w-bf').value*10)/10;
+  if($('w-bf').value!==''&&!(bf>=2&&bf<=70)){note('Enter body fat as a percent, such as 15');return}
+  const d=cur(),rec={date:d,lb:v};if(bf)rec.bf=bf;put('weights',d,rec);note('Weight saved');
+};
+$('cal-chart').addEventListener('click',e=>{
+  const r=e.target.closest('[data-d]');if(!r)return;const v=r.dataset.v,g=goalFor(r.dataset.d);
+  $('cal-tip').textContent=v===''?`${fmtD(r.dataset.d)}: nothing logged`:`${fmtD(r.dataset.d)}: ${fmt(+v)} calories (${+v>g?fmt(+v-g)+' over':fmt(g-+v)+' under'} goal)`;
+});
+$('wt-chart').addEventListener('click',e=>{
+  const r=e.target.closest('[data-wd]');if(!r)return;$('wt-tip').textContent=`${fmtD(r.dataset.wd)}: ${r.dataset.wv} lb`;
+});
+$('s-save').onclick=()=>{
+  const bf=[$('s-bflo').value,$('s-bfhi').value].filter(Boolean).map(Number);
+  if(bf.length&&!(bf[0]>=3&&bf[1]>=bf[0]&&bf[1]<=60)){note('Check your body fat goal');return}
+  const mac={};for(const m of MAC)mac[m.k]=[+$(`s-${m.k}lo`).value,+$(`s-${m.k}hi`).value];
+  const mv=Object.values(mac),tot=i=>mv.reduce((t,x)=>t+x[i],0);
+  if(mv.some(([a,b])=>!(a>=0&&b>=a&&b<=100))||tot(0)>100||tot(1)<100){note('Macro ranges need to be able to add up to 100%');return}
+  const p={sex:$('s-sex').value,age:+$('s-age').value||'',ft:+$('s-ft').value||'',inch:+$('s-in').value||0,act:$('s-act').value,goal:+$('s-goal').value||'',cap:+$('s-cap').value||'',mac,bf};
+  saveProfile(p);note('Saved');
+};
+$('s-use').onclick=()=>{
+  const mt=maintenance();if(!mt){note('Fill in your numbers and log a weight first');return}
+  $('s-goal').value=Math.round(mt/10)*10;$('s-save').click();
+};
+$('csv').onclick=async()=>{
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const rows=['type,date,time,meal,name,calories_or_lb,protein_g,carbs_g,fat_g,body_fat_pct'];
+  Object.values(S.entries).sort((a,b)=>a.date<b.date?-1:1).forEach(e=>rows.push(['food',e.date,e.time||'',e.meal,q(e.name),e.kcal,...MAC.map(m=>e[m.e]??'')].join(',')));
+  Object.values(S.weights).sort((a,b)=>a.date<b.date?-1:1).forEach(w=>rows.push(['weight',w.date,'','','',w.lb,'','','',w.bf??''].join(',')));
+  Object.values(S.burn).sort((a,b)=>a.date<b.date?-1:1).forEach(b=>{const k=burnTotal(b);if(k)rows.push(['burned',b.date,'','','',Math.round(k)].join(','));if(b.src==='coros')rows.push(['burned_active',b.date,'','','',b.active].join(','))});
+  try{await navigator.clipboard.writeText(rows.join('\n'));note('Copied')}catch(e){note('Copy was blocked here')}
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();if(lastSync&&Date.now()-lastSync>18e5)syncCoros()}});
+$('c-sync').onclick=$('r-sync').onclick=()=>syncCoros();
+$('r-pick').onclick=e=>{const b=e.target.closest('button');if(b){pick=b.dataset.m;renderCoros()}};
+$('r-chart').onclick=e=>{const h=e.target.closest('[data-i]');if(h)$('r-tip').textContent=h.dataset.t};
+
+loadCache();syncText();fillSettings();render();connect().then(startCoros);getAssets();getSample();
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
