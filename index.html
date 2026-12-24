@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calorie tracker</title>
-<meta name="claude:search" content="A mobile-friendly calorie and weight log. You log food by taking a photo, which Claude turns into calories, protein, carbs and fat to check and save, or by typing it, and a daily weigh-in with optional body fat, track macros against target ranges, get a daily calorie goal that moves with training, see 14-day calorie and weight charts, and get a plain-language breakdown of why your weight may be rising: intake versus estimated maintenance, protein shakes, late-night and weekend eating, and the biggest foods. Calories burned, sleep, HRV, heart rate, fitness, training load and workouts sync from a COROS watch. Similar to MyFitnessPal or Lose It.">
+<meta name="claude:search" content="A mobile-friendly calorie and weight log. You log food by taking a photo, which Claude turns into calories, protein, carbs and fat to check and save, or by typing it, and a daily weigh-in with optional body fat, track macros against target ranges, get a daily calorie goal that moves with training, see 14-day calorie and weight charts, and get a plain-language breakdown of why your weight may be rising: intake versus estimated maintenance, late-night and weekend eating, and the biggest foods. Calories burned, sleep, HRV, heart rate, fitness, training load and workouts sync from a COROS watch. Similar to MyFitnessPal or Lose It.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -322,7 +322,6 @@ const uid8=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const sum=a=>a.reduce((t,e)=>t+e.kcal,0);
 const hasP=e=>typeof e.protein==='number';
 const sumP=a=>a.reduce((t,e)=>t+(hasP(e)?e.protein:0),0);
-const isShake=e=>/shake|whey|casein|protein (powder|drink)/i.test(e.name);
 const MEALS=['Breakfast','Lunch','Dinner','Snack'];
 
 let S={profile:{},entries:{},weights:{},burn:{},coros:{}};
@@ -698,13 +697,6 @@ function renderWhy(){
         card('What the scale implies',`${fmt(implied)} burned a day`,gap>150?`Given your gain, you burn closer to ${fmt(implied)} a day than the ${fmt(mt)} estimate, or about ${fmt(gap)} of daily food is missing from the log. Common misses are drinks, cooking oil, sauces, bites while cooking, and weekend meals.`:'Your logged intake roughly explains the gain. To slow it, the log points to portion size or how often you eat, which the cards below break down.');}
       else if(sl.perWeek>0.3)card('What the scale implies','',`Your intake of ${fmt(avg)} a day and a gain of ${sl.perWeek.toFixed(1)} lb a week suggest you burn about ${fmt(implied)} a day. Fill in Setup to compare that with an estimate.`);
     }
-    // protein shakes: the suspected cause, so they get their own answer
-    const shakes=use.flatMap(x=>x.a).filter(isShake),sk=sum(shakes)/n,surplus=mt?avg-mt:null;
-    if(!shakes.length)card('Protein shakes','None logged','If you drink them, log every one with "shake" in the name, milk and add-ins included. This card then shows whether they explain your weight gain.');
-    else card('Protein shakes',`${fmt(sk)} a day`,`${shakes.length} shake${shakes.length===1?'':'s'} over ${n} logged days, ${Math.round(sk/avg*100)}% of your calories. `+(surplus===null?'Fill in Setup and log a weight to see whether they push you over what you burn.'
-      :surplus<=100?'You are not eating clearly more than you burn, so on these days shakes are not causing a gain.'
-      :sk>=surplus?`You eat about ${fmt(surplus)} a day more than you burn, and the shakes alone cover that. Cutting back on them is the simplest fix.`
-      :`You eat about ${fmt(surplus)} a day more than you burn. Shakes account for up to ${Math.round(sk/surplus*100)}% of that, so something else matters too.`)+' Counts foods with "shake", "whey", "casein", "protein powder" or "protein drink" in the name.');
     const pd=use.filter(x=>sum(x.a.filter(hasP))>=.7*x.t);
     if(pd.length>=3&&lwt){const pa=pd.reduce((t,x)=>t+sumP(x.a),0)/pd.length,kg=lwt.lb*.45359237,a1=Math.round(kg*1.2/5)*5,a2=Math.round(kg*2/5)*5;
       card('Protein',`${fmt(pa)} g a day`,`Sports nutrition guidance for people training hard is about ${a1} to ${a2} g a day at your weight. `+(pa>a2?'You are above that. The extra is not harmful for most healthy people, but it is an easy place to cut calories.':pa<a1?'You are below that, so cut calories from other foods first.':'You are inside that range.')+` Your own macro target is ${macGrams(MAC[0],g).join(' to ')} g. Based on ${pd.length} days with protein logged.`);}
