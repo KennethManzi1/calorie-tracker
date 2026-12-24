@@ -48,10 +48,10 @@ async function finishSignIn() {
   if (!q.has('code') && !q.has('error')) return '';
   history.replaceState(null, '', HERE);
   const p = get(PENDING); set(PENDING, null);
-  if (q.has('error')) return 'COROS sign-in was cancelled.';
+  if (q.has('error')) return `COROS sign-in stopped (${q.get('error')}).`;
   if (!p || p.state !== q.get('state')) return 'COROS sign-in opened outside the app. Open the app from its icon and connect again.';
   try { await token({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: HERE, code_verifier: p.verifier }); return 'COROS connected'; }
-  catch (e) { return 'COROS sign-in didn\'t finish. Try again.'; }
+  catch (e) { return `COROS sign-in didn't finish (${[e.code, e.message !== e.code && e.message].filter(Boolean).join(': ')}). Try again.`; }
 }
 let refreshing = null;
 async function access(force) {
@@ -75,7 +75,7 @@ async function rpc(method, params, { note = false, retried = false } = {}) {
     if (retried) throw fail('needs_reauth');
     await access(true); return rpc(method, params, { note, retried: true });
   }
-  if (!r.ok) throw fail('http_' + r.status);
+  if (!r.ok) throw fail('http_' + r.status, `${method} ${(await r.text().catch(() => '')).slice(0, 100)}`.trim());
   if (note) return {};
   const text = await r.text(), found = r.headers.get('mcp-session-id');
   const messages = /event-stream/.test(r.headers.get('content-type') || '')

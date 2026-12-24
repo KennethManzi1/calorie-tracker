@@ -787,7 +787,7 @@ function corosError(e){
     :c==='approval_required'||c==='not_in_manifest'||c==='consent_required'?'This page needs your permission to read COROS. Tap Sync COROS and allow it.'
     :c==='blocked_by_policy'||c==='not_granted'||c==='capability_disabled'||c==='held_export'?'COROS sync isn\'t available in this view.'
     :c==='server_unavailable'||c==='rate_limited'?'COROS isn\'t answering right now. Try again in a few minutes.'
-    :'COROS sync failed. Try again in a few minutes.';
+    :`COROS sync failed (${[c,e&&e.message!==c&&e.message].filter(Boolean).join(': ').slice(0,160)||'unknown'}). Try again in a few minutes.`;
 }
 // Wait for the saved log first, so a sync never replaces a total typed on another device.
 async function logLoaded(){
@@ -808,7 +808,7 @@ async function syncCoros(){
       if(old&&(old.src!=='coros'||old.active===x.active))continue;
       await put('burn',x.date,{date:x.date,active:x.active,src:'coros'});
     }
-    lastSync=Date.now();
+    lastSync=Date.now();renderPhone();
     $('c-state').textContent='Synced at '+new Date().toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+'. COROS updates after your watch syncs to its app.';
     const p=S.profile;
     if(!p.sex||!p.age||!p.ft){try{
@@ -819,7 +819,7 @@ async function syncCoros(){
     $('r-state').textContent='Syncing your other stats...';
     const miss=await syncStats();
     $('r-state').textContent=miss.length?`Synced, except ${miss.join(', ')}. Try again in a few minutes.`:$('c-state').textContent;
-  }catch(e){$('c-state').textContent=corosError(e)}
+  }catch(e){$('c-state').textContent=corosError(e);$('co-state').textContent='Signed in, but: '+corosError(e)}
   finally{syncing=false;$('c-sync').disabled=$('r-sync').disabled=false;if(/^Syncing/.test($('r-state').textContent))$('r-state').textContent=$('c-state').textContent}
 }
 /* ---------- the other COROS stats: one saved document {days:{date:{...}}, fit, runs, prs} ---------- */
@@ -1106,7 +1106,7 @@ async function loadBackup(text){
 }
 
 loadCache();syncText();fillSettings();render();renderPhone();getAssets();getSample();
-phoneApp.finishSignIn().then(m=>{if(m)note(m);return startCoros()});
+phoneApp.finishSignIn().then(async m=>{if(m)note(m);await startCoros();if(m&&!phoneApp.connected()){$('co-state').textContent=m;document.querySelector('[data-tab=setup]').click()}});
 </script>
 </body>
 </html>
