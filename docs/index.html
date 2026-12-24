@@ -311,6 +311,8 @@ nav.tabs button[aria-selected="true"]{color:var(--ink);border-top-color:var(--ac
     <p class="small muted" style="margin:6px 0 12px" id="sync-state"></p>
     <div class="row"><button class="btn" id="bk-save">Save a backup</button><button class="btn ghost" id="bk-open">Load a backup</button><button class="btn ghost" id="csv">Copy everything as CSV</button></div>
     <input id="bk-file" type="file" accept=".json,application/json" hidden aria-label="Backup file">
+    <div class="field" style="margin-top:14px"><label for="bk-text">Or paste a backup</label><textarea id="bk-text" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px"></textarea></div>
+    <button class="btn ghost" id="bk-paste" style="margin-top:10px">Load pasted backup</button>
   </div>
 </section>
 
@@ -1091,16 +1093,17 @@ $('bk-save').onclick=async()=>{
   const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
 };
 $('bk-open').onclick=()=>$('bk-file').click();
-$('bk-file').onchange=async()=>{
-  const f=$('bk-file').files[0];$('bk-file').value='';if(!f)return;
+$('bk-file').onchange=async()=>{const f=$('bk-file').files[0];$('bk-file').value='';if(f)loadBackup(await f.text())};
+$('bk-paste').onclick=async()=>{const t=$('bk-text').value.trim();if(!t){note('Paste a backup first');return}if(await loadBackup(t))$('bk-text').value=''};
+async function loadBackup(text){
   try{
     // A backup adds to the log. Where both have the same item, the backup's copy wins.
-    const l=await phoneApp.restore(await f.text());
+    const l=await phoneApp.restore(text);
     for(const k of ['entries','weights','burn'])Object.assign(S[k],l[k]||{});
     S.profile=Object.assign({},S.profile,l.profile);if(!Object.keys(S.coros).length)S.coros=l.coros||{};
-    cache();fillSettings();render();note('Backup loaded');
-  }catch(e){note('That file isn\'t a calorie tracker backup')}
-};
+    cache();fillSettings();render();const n=Object.keys(l.entries).length;note(`Backup loaded: ${n} food${n===1?'':'s'}`);return true;
+  }catch(e){note('That isn\'t a complete calorie tracker backup');return false}
+}
 
 loadCache();syncText();fillSettings();render();renderPhone();getAssets();getSample();
 phoneApp.finishSignIn().then(m=>{if(m)note(m);return startCoros()});
