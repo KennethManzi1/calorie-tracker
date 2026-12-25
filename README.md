@@ -62,7 +62,7 @@ An artifact is a small app that runs inside Claude. This option gives you photo 
 
 These steps have not been tested by a second person yet.
 
-1. **Connect COROS.** In Claude, go to Settings, then Connectors. Search for COROS, select Connect and sign in. Keep the name `COROS`, because the app looks for it.
+1. **If you have a Coros watch like I do. Connect COROS.** In Claude, go to Settings, then Connectors. Search for COROS, select Connect and sign in. Keep the name `COROS`, because the app looks for it.
 2. **Download `index.html`** from the `main` branch of this repository.
 3. **Start a new chat in Claude**, attach the file and send this:
 
