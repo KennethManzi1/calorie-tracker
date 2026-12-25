@@ -38,7 +38,7 @@ The two options don't share data, so pick one for your log. Both can sync a CORO
 2. On iPhone, tap Share, then **Add to Home Screen**. On Android, open the menu, then tap **Add to Home screen**.
 3. Open the app from its new icon and go to **Setup**.
 4. **Fill in your numbers** and tap **Save**. Add your target weight, and check the activity level and macro targets, which start at general values.
-5. **If you have a Coros watch like I do,tap Connect COROS** and sign in with your COROS account. The app uses COROS's US service, so accounts from other regions may not work.
+5. **If you have a Coros watch like I do. Tap Connect COROS** and sign in with your COROS account. The app uses COROS's US service, so accounts from other regions may not work.
 6. **For photo estimates (optional),** create a [Claude API key](https://platform.claude.com/settings/keys), paste it under **Photo estimates** and tap **Save key**. Anthropic charges the key for each photo, so set a low spend limit. Without a key, you can still attach photos and type the numbers.
 7. **Log a weigh-in on the Today tab.** The app needs your weight to work out what you burn.
 
