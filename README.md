@@ -11,7 +11,7 @@ Synced with my Coros running watch for calorie expenditure and performance.
 ## What it does
 
 - **Log food by photo.** Take a picture and Claude estimates the calories, protein, carbs and fat. You check the numbers before saving. You can also type food in, or tap a recent one to add it again.
-- **Option to Sync your COROS watch if you have it.** It reads daily calories burned, sleep, HRV, heart rate, stress, training load, workouts, planned workouts and personal records. This is done because Coros has the ability to connect to AI through an MCP. More info can be found here[https://support.coros.com/hc/en-us/articles/50841795180948-Connect-Your-COROS-to-AI]
+- **Option to Sync your COROS watch if you have it.** It reads daily calories burned, sleep, HRV, heart rate, stress, training load, workouts, planned workouts and personal records. This is done because Coros has the ability to connect to AI through an MCP. More info can be found [here](https://support.coros.com/hc/en-us/articles/50841795180948-Connect-Your-COROS-to-AI)
   
 - **Set a goal that follows your training.** Each day's calorie goal is 500 below what you burn, and never under 2,000. You can type a fixed goal instead.
 - **Show trends.** See 14 days of calories and 60 days of weight.
