@@ -1,4 +1,4 @@
-# Calorie Run App: calorie tracking x Coros Integration using Claude
+# Calorie Run App: Calorie tracking x Coros Integration using Claude
 
 Calorie tracking tool created using Claude to track my calorie intake.
 
