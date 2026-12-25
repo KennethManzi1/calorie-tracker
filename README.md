@@ -19,10 +19,10 @@ Synced with my Coros running watch for data trends and performance optimization.
 
 ## Two ways to use it
 
-- **Option 1: Calorie Run, the phone app.** Start here. It's free to install and doesn't need a Claude plan.
+- **Option 1: Calorie Run, the [phone app](https://kennethmanzi1.github.io/calorie-tracker/).** Start here. It's free to install and doesn't need a Claude plan.
 - **Option 2: a Claude artifact.** The same tracker running inside Claude, for people who already pay for a Claude plan.
 
-| | Option 1: Calorie Run | Option 2: Claude artifact |
+| | Option 1: [Calorie Run](https://kennethmanzi1.github.io/calorie-tracker/) | Option 2: Claude artifact |
 | --- | --- | --- |
 | Runs in | Your phone, from a home screen icon | [Claude](https://claude.ai) |
 | Claude plan | Not needed | Paid plan (Pro or higher) |
