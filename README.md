@@ -1,8 +1,8 @@
 # Calorie Run App: Calorie tracking x Coros Integration using Claude
 
-Calorie tracking tool created using Claude to track my calorie intake.
+Calorie tracking tool created using Claude to track my calorie expenditure during half marathon and marathon training.
 
-Synced with my Coros running watch for calorie expenditure and performance.
+Synced with my Coros running watch for data trends and performance optimization.
 
 <img src="https://raw.githubusercontent.com/KennethManzi1/calorie-tracker/phone-app/flame-192.png" width="96" alt="Calorie Run logo, an orange flame with a pulse line">
 
