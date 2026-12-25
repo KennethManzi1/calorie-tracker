@@ -82,7 +82,7 @@ These steps have not been tested by a second person yet.
 
 These work the same in both options.
 
-1. Sync your watch with the COROS phone app. The app syncs when you open it, or when you tap **Sync COROS**.
+1. If you have a Coros watch like I do. Sync your watch with the COROS phone app. The app syncs when you open it, or when you tap **Sync COROS**.
 2. Under **Add food**, take or choose a photo, check the estimate, and tap **Add**.
 3. Weigh in a few times a week.
 4. Check the **Why** tab once you have at least 3 full days of food and 3 weigh-ins spread over a week. Ten or more full days out of 14 gives a better answer.
