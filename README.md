@@ -6,7 +6,7 @@ Synced with my Coros running watch for data trends and performance optimization.
 
 <img src="https://raw.githubusercontent.com/KennethManzi1/calorie-tracker/phone-app/flame-192.png" width="96" alt="Calorie Run logo, an orange flame with a pulse line">
 
-**Calorie Run**, the (phone app)[https://kennethmanzi1.github.io/calorie-tracker/]
+**Calorie Run**, the [phone app](https://kennethmanzi1.github.io/calorie-tracker/)
 
 ## What it does
 
