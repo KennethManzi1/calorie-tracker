@@ -28,7 +28,7 @@ Synced with my Coros running watch for data trends and performance optimization.
 | Claude plan | Not needed | Paid plan (Pro or higher) |
 | Photo estimates | Need your own Claude API key, paid per photo | Included in your Claude usage |
 | Your log is saved | On your phone only | To your Claude account |
-| Code | [`phone-app` branch](https://github.com/KennethManzi1/calorie-tracker/tree/phone-app) | `index.html` on `main` |
+| Code | [phone app](https://github.com/KennethManzi1/calorie-tracker/tree/phone-app) | `index.html` on `main` |
 
 The two options don't share data, so pick one for your log. Both can sync a COROS watch. Without one, you can type in your calories burned.
 
